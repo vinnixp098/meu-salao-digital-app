@@ -1,0 +1,60 @@
+import React, { useState } from 'react';
+import { View, Text, TextInput, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, Alert } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
+import { useDispatch, useSelector } from 'react-redux';
+import { AppDispatch, RootState } from '../../redux/store';
+import { loginThunk, clearError } from '../../redux/reducers/authReducer';
+import { GradientButton } from '../../components/Buttons/GradientButton';
+import { Colors } from '../../core/config/appConfig';
+import { Scissors } from 'lucide-react-native';
+import { styles } from './styles';
+
+export function LoginScreen() {
+  const dispatch = useDispatch<AppDispatch>();
+  const { loading } = useSelector((state: RootState) => state.auth);
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  async function handleLogin() {
+    if (!email || !password) {
+      Alert.alert('Atenção', 'Preencha e-mail e senha.');
+      return;
+    }
+    const result = await dispatch(loginThunk({ email, password }));
+    if (loginThunk.rejected.match(result)) {
+      Alert.alert('Erro', result.payload as string);
+      dispatch(clearError());
+    }
+  }
+
+  return (
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+      <LinearGradient colors={['#3D3535', Colors.dark1, '#6B5B4E']} style={styles.bg} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
+          <View style={styles.center}>
+            <View style={styles.logoWrap}>
+              <Scissors size={36} color={Colors.gradientStart} />
+              <Text style={styles.appName}>Meu Salão Digital</Text>
+              <Text style={styles.subtitle}>Gestão profissional do seu salão</Text>
+            </View>
+            <BlurView intensity={20} tint="dark" style={styles.card}>
+              <Text style={styles.cardTitle}>Entrar</Text>
+              <View style={styles.inputWrap}>
+                <Text style={styles.label}>E-mail</Text>
+                <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="admin@beauty.com" placeholderTextColor="rgba(250,250,250,0.35)" keyboardType="email-address" autoCapitalize="none" />
+              </View>
+              <View style={styles.inputWrap}>
+                <Text style={styles.label}>Senha</Text>
+                <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="••••••" placeholderTextColor="rgba(250,250,250,0.35)" secureTextEntry />
+              </View>
+              <GradientButton label="Entrar" onPress={handleLogin} loading={loading} style={styles.btn} />
+              <Text style={styles.hint}>admin@beauty.com · 123456</Text>
+            </BlurView>
+          </View>
+        </KeyboardAvoidingView>
+      </LinearGradient>
+    </TouchableWithoutFeedback>
+  );
+}
