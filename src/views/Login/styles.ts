@@ -11,6 +11,7 @@ export const styles = StyleSheet.create({
   },
   logoWrap: {
     alignItems: 'center',
+    borderRadius: 10,
     marginBottom: Spacing.xl,
   },
   appName: {
@@ -27,7 +28,7 @@ export const styles = StyleSheet.create({
   },
   card: {
     borderRadius: Radius.xl,
-    padding: Spacing.lg,
+    padding: Spacing.md,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.12)',
@@ -65,5 +66,14 @@ export const styles = StyleSheet.create({
     fontSize: 11,
     textAlign: 'center',
     marginTop: Spacing.md,
+  },
+  logo: {
+    width: 90,
+    height: 90,
+    resizeMode: 'contain',
+    marginBottom: 10,
+    borderRadius: 50,
+    borderColor: "#fff",
+    // borderWidth: 
   },
 });

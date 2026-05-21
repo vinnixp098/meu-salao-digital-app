@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "Meu Salão Digital",
-    "slug": "meu-salao-digital-app",
+    "name": "Lumien",
+    "slug": "lumien-app",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/image.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/splash.png",
+      "image": "./assets/image.png",
       "resizeMode": "contain",
       "backgroundColor": "#F5F0E8"
     },
@@ -34,12 +34,6 @@
     "experiments": {
       "typedRoutes": true
     },
-    "scheme": "meusalao",
-    "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "1170960a-9d63-4abe-823c-48fb5787957e"
-      }
-    }
+    "scheme": "meusalao"
   }
 }

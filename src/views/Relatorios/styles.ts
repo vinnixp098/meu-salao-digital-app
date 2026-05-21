@@ -47,9 +47,65 @@ export const styles = StyleSheet.create({
   dateTexts: { flex: 1 },
   dateLabel: { fontSize: 10, color: Colors.dark2, fontWeight: '600' },
   dateValue: { fontSize: 13, color: Colors.dark1, fontWeight: '700' },
+  filtersToggleRow: { marginBottom: Spacing.md },
+
+  filterToggleBtn: {
+    alignSelf: 'flex-start',
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(74,64,53,0.18)',
+    backgroundColor: Colors.white,
+  },
+  filterToggleText: { fontSize: 13, fontWeight: '700', color: Colors.dark1 },
+
   searchRow: { marginBottom: Spacing.md },
+
+  statusSelectRow: { marginBottom: Spacing.md },
+  statusSelectBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.white,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(74,64,53,0.18)',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 12,
+  },
+  statusSelectValue: { fontSize: 13, fontWeight: '700', color: Colors.dark1 },
+  statusSelectChevron: {
+    width: 8,
+    height: 8,
+    borderRightWidth: 2,
+    borderBottomWidth: 2,
+    borderColor: Colors.dark2,
+    transform: [{ rotate: '45deg' }],
+    marginLeft: 10,
+  },
+
+  statusDropdown: {
+    backgroundColor: Colors.white,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(74,64,53,0.18)',
+    marginTop: Spacing.sm,
+    overflow: 'hidden',
+  },
+  statusDropdownItem: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 12,
+  },
+  statusDropdownItemActive: {
+    backgroundColor: 'rgba(74,64,53,0.08)',
+  },
+  statusDropdownText: { fontSize: 13, fontWeight: '600', color: Colors.dark1 },
+  statusDropdownTextActive: { color: Colors.gradientEnd },
+
   list: { paddingBottom: Spacing.xl },
   empty: { textAlign: 'center', color: Colors.dark2, marginTop: Spacing.xl },
+
   row: {
     backgroundColor: Colors.white,
     borderRadius: Radius.md,

@@ -11,7 +11,7 @@ import { SearchInput } from '../../components/Inputs/SearchInput';
 import { GradientButton } from '../../components/Buttons/GradientButton';
 import { CustomModal } from '../../components/Modal/CustomModal';
 import { Loading } from '../../components/Loading/Loading';
-import { IAtendimento } from '../../core/models/interfaces/IAtendimento';
+import { IAtendimento, AtendimentoStatus } from '../../core/models/interfaces/IAtendimento';
 import { Colors } from '../../core/config/appConfig';
 import { BarChart2, User, Scissors, Calendar, Clock, DollarSign, FileText } from 'lucide-react-native';
 import { styles, modal } from './styles';
@@ -26,6 +26,8 @@ function fmtDisplay(d: Date): string {
   return `${dd}/${mm}/${d.getFullYear()}`;
 }
 
+const STATUS_FILTERS: (AtendimentoStatus | 'Todos')[] = ['Todos', 'Em andamento', 'Agendado', 'Finalizado', 'Cancelado'];
+
 export function RelatoriosScreen() {
   const dispatch = useDispatch<AppDispatch>();
   const { list, loading } = useSelector((state: RootState) => state.atendimento);
@@ -35,7 +37,11 @@ export function RelatoriosScreen() {
   const [dataFim, setDataFim] = useState(today);
   const [picker, setPicker] = useState<'inicio' | 'fim' | null>(null);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<AtendimentoStatus | 'Todos'>('Todos');
+  const [showStatusFilter, setShowStatusFilter] = useState(false);
   const [selected, setSelected] = useState<IAtendimento | null>(null);
+  const [showSearchAndStatus, setShowSearchAndStatus] = useState(true);
+
 
   useEffect(() => { dispatch(fetchAtendimentos()); }, []);
 
@@ -51,15 +57,26 @@ export function RelatoriosScreen() {
     const inicio = fmt(dataInicio);
     const fim = fmt(dataFim);
     return list.filter((a) => {
-      const matchText = !q || a.cliente.toLowerCase().includes(q)
-        || a.itens.some((i) => i.profissional.toLowerCase().includes(q) || i.servico.nome.toLowerCase().includes(q));
-      return matchText && a.data >= inicio && a.data <= fim;
+      const matchText =
+        !q ||
+        a.cliente.toLowerCase().includes(q) ||
+        a.itens.some(
+          (i) =>
+            i.profissional.toLowerCase().includes(q) ||
+            i.servico.nome.toLowerCase().includes(q),
+        );
+      const matchStatus = statusFilter === 'Todos' || a.status === statusFilter;
+      return matchText && matchStatus && a.data >= inicio && a.data <= fim;
     });
-  }, [list, search, dataInicio, dataFim]);
+  }, [list, search, dataInicio, dataFim, statusFilter]);
 
-  const totalFaturamento = filtered
-    .filter((a) => a.status === 'Finalizado')
-    .reduce((acc, a) => acc + a.itens.reduce((s, i) => s + i.servico.valor, 0), 0);
+  const totalFaturamento =
+    statusFilter === 'Todos' || statusFilter === 'Finalizado'
+      ? filtered
+          .filter((a) => a.status === 'Finalizado')
+          .reduce((acc, a) => acc + a.itens.reduce((s, i) => s + i.servico.valor, 0), 0)
+      : 0;
+
 
   if (loading && list.length === 0) return <Loading message="Carregando relatórios..." />;
 
@@ -109,9 +126,67 @@ export function RelatoriosScreen() {
           />
         )}
 
-        <View style={styles.searchRow}>
-          <SearchInput value={search} onChangeText={setSearch} placeholder="Cliente, profissional, serviço..." />
+        <View style={styles.filtersToggleRow}>
+          <TouchableOpacity
+            style={styles.filterToggleBtn}
+            onPress={() => {
+              setShowSearchAndStatus((v) => {
+                const next = !v;
+                if (!next) setShowStatusFilter(false);
+                return next;
+              });
+            }}
+          >
+            <Text style={styles.filterToggleText}>{showSearchAndStatus ? 'Ocultar filtros' : 'Mostrar filtros'}</Text>
+          </TouchableOpacity>
         </View>
+
+        {showSearchAndStatus && (
+          <>
+            <View style={styles.searchRow}>
+              <SearchInput value={search} onChangeText={setSearch} placeholder="Cliente, profissional, serviço..." />
+            </View>
+
+            <View style={styles.statusSelectRow}>
+
+          <TouchableOpacity
+            style={styles.statusSelectBtn}
+            onPress={() => setShowStatusFilter((v) => !v)}
+          >
+            <Text style={styles.statusSelectValue}>{statusFilter}</Text>
+            <View style={styles.statusSelectChevron} />
+          </TouchableOpacity>
+
+          {showStatusFilter && (
+            <View style={styles.statusDropdown}>
+              {STATUS_FILTERS.map((s) => (
+                <TouchableOpacity
+                  key={s}
+                  style={[
+                    styles.statusDropdownItem,
+                    statusFilter === s && styles.statusDropdownItemActive,
+                  ]}
+                  onPress={() => {
+                    setStatusFilter(s);
+                    setShowStatusFilter(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.statusDropdownText,
+                      statusFilter === s && styles.statusDropdownTextActive,
+                    ]}
+                  >
+                    {s}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
+          </>
+        )}
+
 
         <FlatList
           data={filtered}

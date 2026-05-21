@@ -30,4 +30,4 @@ export const Radius = {
   xl: 24,
 };
 
-export const APP_NAME = 'Meu Salão Digital';
+export const APP_NAME = 'Lumien App';

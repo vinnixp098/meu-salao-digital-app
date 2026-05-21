@@ -26,7 +26,7 @@ import { Colors, Spacing } from '../../core/config/appConfig';
 import { Plus, User, Scissors, Calendar, Clock, DollarSign, ChevronLeft, ChevronDown, Check, Trash2 } from 'lucide-react-native';
 import { styles, si, form_s, conf } from './styles';
 
-const FILTERS: (AtendimentoStatus | 'Todos')[] = ['Todos', 'Em andamento', 'Agendado', 'Finalizado', 'Cancelado'];
+const FILTERS: (AtendimentoStatus | 'Todos')[] = ['Todos', 'Em andamento', 'Agendado'];
 const STATUS_OPTIONS: AtendimentoStatus[] = ['Em andamento', 'Agendado', 'Finalizado', 'Cancelado'];
 const STATUS_CREATE: AtendimentoStatus[] = ['Em andamento', 'Agendado'];
 
@@ -68,6 +68,7 @@ export function AtendimentoScreen() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<AtendimentoStatus | 'Todos'>('Todos');
   const [showFilter, setShowFilter] = useState(false);
+  const [showSearchAndStatus, setShowSearchAndStatus] = useState(true);
   const [selected, setSelected] = useState<IAtendimento | null>(null);
   const [addingServico, setAddingServico] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
@@ -162,8 +163,9 @@ export function AtendimentoScreen() {
     const novo: NovoAtendimento = {
       cliente: form.cliente.trim(),
       itens: form.itens,
-      data: isAgendado ? form.data.trim() : '',
-      horario: isAgendado ? form.horario.trim() : '',
+      // Para status inicial “Em andamento”, ainda precisamos preencher data/hora
+      data: form.data.trim(),
+      horario: form.horario.trim(),
       status: form.status,
     };
     await dispatch(addAtendimento(novo));
@@ -178,9 +180,26 @@ export function AtendimentoScreen() {
       <Header />
       <View style={styles.content}>
         <View style={styles.topRow}>
-          <View style={styles.searchWrap}>
-            <SearchInput value={search} onChangeText={setSearch} placeholder="Buscar cliente ou serviço..." />
-          </View>
+          {showSearchAndStatus ? (
+            <View style={styles.searchWrap}>
+              <SearchInput value={search} onChangeText={setSearch} placeholder="Buscar cliente ou serviço..." />
+            </View>
+          ) : (
+            <View style={styles.searchWrapHidden} />
+          )}
+          <TouchableOpacity
+            style={styles.filterToggleBtn}
+            onPress={() => {
+              setShowSearchAndStatus((v) => {
+                const next = !v;
+                if (!next) setShowFilter(false);
+                return next;
+              });
+            }}
+          >
+            {/* <Text style={styles.filterToggleText}>{showSearchAndStatus ? 'Ocultar filtros' : 'Mostrar filtros'}</Text> */}
+          </TouchableOpacity>
+
           <TouchableOpacity style={styles.addBtn} onPress={openCreate}>
             <LinearGradient colors={[Colors.gradientStart, Colors.gradientEnd]} style={styles.addBtnGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
               <Plus size={22} color={Colors.white} />
@@ -188,26 +207,29 @@ export function AtendimentoScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.selectWrap}>
-          <TouchableOpacity style={styles.selectBtn} onPress={() => setShowFilter((v) => !v)}>
-            <Text style={styles.selectValue}>{filter}</Text>
-            <ChevronDown size={16} color={Colors.dark2} />
-          </TouchableOpacity>
-          {showFilter && (
-            <View style={styles.dropdown}>
-              {FILTERS.map((f) => (
-                <TouchableOpacity
-                  key={f}
-                  style={[styles.dropdownItem, filter === f && styles.dropdownItemActive]}
-                  onPress={() => { setFilter(f); setShowFilter(false); }}
-                >
-                  <Text style={[styles.dropdownText, filter === f && styles.dropdownTextActive]}>{f}</Text>
-                  {filter === f && <Check size={14} color={Colors.white} />}
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-        </View>
+        {showSearchAndStatus && (
+          <View style={styles.selectWrap}>
+            <TouchableOpacity style={styles.selectBtn} onPress={() => setShowFilter((v) => !v)}>
+              <Text style={styles.selectValue}>{filter}</Text>
+              <ChevronDown size={16} color={Colors.dark2} />
+            </TouchableOpacity>
+            {showFilter && (
+              <View style={styles.dropdown}>
+                {FILTERS.map((f) => (
+                  <TouchableOpacity
+                    key={f}
+                    style={[styles.dropdownItem, filter === f && styles.dropdownItemActive]}
+                    onPress={() => { setFilter(f); setShowFilter(false); }}
+                  >
+                    <Text style={[styles.dropdownText, filter === f && styles.dropdownTextActive]}>{f}</Text>
+                    {filter === f && <Check size={14} color={Colors.white} />}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
+
 
         <FlatList
           data={filtered}

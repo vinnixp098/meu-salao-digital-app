@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, Alert } from 'react-native';
+import { View, Text, TextInput, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, Alert, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useDispatch, useSelector } from 'react-redux';
@@ -35,8 +35,11 @@ export function LoginScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
           <View style={styles.center}>
             <View style={styles.logoWrap}>
-              <Scissors size={36} color={Colors.gradientStart} />
-              <Text style={styles.appName}>Meu Salão Digital</Text>
+              <Image
+                source={require('../../../assets/image.png')}
+                style={styles.logo}
+              />
+              {/* <Text style={styles.appName}>Lumien App</Text> */}
               <Text style={styles.subtitle}>Gestão profissional do seu salão</Text>
             </View>
             <BlurView intensity={20} tint="dark" style={styles.card}>

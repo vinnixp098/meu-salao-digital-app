@@ -29,6 +29,24 @@ const SERVICOS = ['Corte + Escova', 'Coloração', 'Manicure + Pedicure', 'Hidra
 
 const STEPS = ['Cliente', 'Serviço', 'Data & Hora', 'Confirmação'] as const;
 
+function pad2(n: number) {
+  return String(n).padStart(2, '0');
+}
+
+function getTodayDDMMYYYY(): string {
+  const d = new Date();
+  const day = pad2(d.getDate());
+  const month = pad2(d.getMonth() + 1);
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+function getNowHHMM(): string {
+  const d = new Date();
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+
 export function NovoAtendimentoModal({
   step,
   form,
@@ -270,7 +288,20 @@ function StepDataHora({
           <TouchableOpacity
             key={s}
             style={[fs.chip, form.status === s && fs.chipActive]}
-            onPress={() => setForm((f) => ({ ...f, status: s }))}
+onPress={() => {
+            setForm((f) => {
+              const nextStatus = s;
+              if (nextStatus === 'Em andamento') {
+                return {
+                  ...f,
+                  status: nextStatus,
+                  data: getTodayDDMMYYYY(),
+                  horario: getNowHHMM(),
+                };
+              }
+              return { ...f, status: nextStatus };
+            });
+          }}
           >
             <Text style={[fs.chipText, form.status === s && fs.chipTextActive]}>{s}</Text>
           </TouchableOpacity>
@@ -366,7 +397,7 @@ function Field({
 
 const styles = {
   container: {
-    flex: 1,
+    flex: 1
   },
   footer: {
     marginTop: Spacing.md,
