@@ -1,5 +1,5 @@
 ```md id="v0kn7x"
-# ✨ Lumie App
+# ✨ Lumien App
 
 O **Lumie** é um aplicativo desenvolvido para modernizar a gestão de salões de beleza, oferecendo uma solução digital completa para organização de atendimentos, agendamentos e controle operacional.
 
