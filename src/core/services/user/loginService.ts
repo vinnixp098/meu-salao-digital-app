@@ -1,20 +1,49 @@
-import { LoginCredentials, LoginResponse } from '../../models/types';
+import axios from 'axios';
 
-const MOCK_USER = {
-  id: 1,
-  name: 'Amanda Silva',
-  email: 'admin@beauty.com',
-};
+export interface LoginCredentials {
+  email: string;
+  password: string;
+}
 
-const MOCK_PASSWORD = '123456';
-const MOCK_TOKEN = 'mock-jwt-token-salao-digital-2024';
+export interface LoginResponse {
+  logado: boolean;
+  mensagem: string;
+  usuario: string;
+  email: string;
+  perfil: string;
+  empresaId: number;
+  empresaName: string;
+}
 
-export async function loginService(credentials: LoginCredentials): Promise<LoginResponse> {
-  await new Promise((resolve) => setTimeout(resolve, 1000));
+const api = axios.create({
+  baseURL: 'http://192.168.1.10:8080/api/v1',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
 
-  if (credentials.email === MOCK_USER.email && credentials.password === MOCK_PASSWORD) {
-    return { token: MOCK_TOKEN, user: MOCK_USER };
+export async function loginService(
+  credentials: LoginCredentials
+): Promise<LoginResponse> {
+  try {
+    const { data } = await api.post<LoginResponse>(
+      '/usuario/login',
+      {
+        email: credentials.email,
+        senha: credentials.password,
+      }
+    );
+
+    if (!data.logado) {
+      throw new Error(data.mensagem);
+    }
+
+    return data;
+  } catch (error: any) {
+    throw new Error(
+      error?.response?.data?.mensagem ||
+      error?.message ||
+      'Erro ao realizar login'
+    );
   }
-
-  throw new Error('E-mail ou senha inválidos.');
 }

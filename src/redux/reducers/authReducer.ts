@@ -4,6 +4,7 @@ import { IAuthState } from '../../core/models/interfaces/IUser';
 import { LoginCredentials } from '../../core/models/types';
 import { loginService } from '../../core/services/user/loginService';
 import { loginByTokenUser } from '../../core/services/user/loginByTokenUser';
+import { UserPreRegistro } from '@/core/services/user/checkEmailService';
 
 const TOKEN_KEY = '@salao:token';
 
@@ -12,7 +13,7 @@ export const loginThunk = createAsyncThunk(
   async (credentials: LoginCredentials, { rejectWithValue }) => {
     try {
       const response = await loginService(credentials);
-      await AsyncStorage.setItem(TOKEN_KEY, response.token);
+      await AsyncStorage.setItem(TOKEN_KEY, `${response.email}${response.usuario}`);
       return response;
     } catch (e: any) {
       return rejectWithValue(e.message);
@@ -42,6 +43,7 @@ const initialState: IAuthState = {
   isAuthenticated: false,
   token: null,
   user: null,
+  userPreRegistro: null,
   loading: true,
   error: null,
 };
@@ -53,7 +55,15 @@ const authSlice = createSlice({
     clearError(state) {
       state.error = null;
     },
+    setUserPreRegistro(state, action: PayloadAction<UserPreRegistro>) {
+      state.userPreRegistro = action.payload;
+    },
+    resetUserPreRegistro(state){
+      state.userPreRegistro = null;
+    }
+
   },
+
   extraReducers: (builder) => {
     builder
       .addCase(loginThunk.pending, (state) => {
@@ -63,8 +73,11 @@ const authSlice = createSlice({
       .addCase(loginThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.isAuthenticated = true;
-        state.token = action.payload.token;
-        state.user = action.payload.user;
+        state.token = action.payload.email;
+        state.user = {
+          email: action.payload.email,
+          name: action.payload.usuario
+        }
       })
       .addCase(loginThunk.rejected, (state, action) => {
         state.loading = false;
@@ -88,9 +101,9 @@ const authSlice = createSlice({
         state.token = null;
         state.user = null;
         state.loading = false;
-      });
+      })
   },
 });
 
-export const { clearError } = authSlice.actions;
+export const { clearError, setUserPreRegistro, resetUserPreRegistro } = authSlice.actions;
 export default authSlice.reducer;

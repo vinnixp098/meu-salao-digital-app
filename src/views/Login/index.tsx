@@ -9,10 +9,12 @@ import { GradientButton } from '../../components/Buttons/GradientButton';
 import { Colors } from '../../core/config/appConfig';
 import { Scissors } from 'lucide-react-native';
 import { styles } from './styles';
+import { useRouter } from 'expo-router';
 
 export function LoginScreen() {
   const dispatch = useDispatch<AppDispatch>();
   const { loading } = useSelector((state: RootState) => state.auth);
+  const router = useRouter();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -53,7 +55,9 @@ export function LoginScreen() {
                 <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="••••••" placeholderTextColor="rgba(250,250,250,0.35)" secureTextEntry />
               </View>
               <GradientButton label="Entrar" onPress={handleLogin} loading={loading} style={styles.btn} />
-              <Text style={styles.hint}>admin@beauty.com · 123456</Text>
+              <Text onPress={()=>{
+                router.push("/(auth)/cadastro")
+              }} style={styles.hint}>Cadastre-se</Text>
             </BlurView>
           </View>
         </KeyboardAvoidingView>

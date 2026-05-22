@@ -3,7 +3,6 @@ import { IUser } from '../../models/interfaces/IUser';
 const MOCK_TOKEN = 'mock-jwt-token-salao-digital-2024';
 
 const MOCK_USER: IUser = {
-  id: 1,
   name: 'Amanda Silva',
   email: 'admin@beauty.com',
 };

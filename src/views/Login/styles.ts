@@ -62,9 +62,10 @@ export const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   hint: {
-    color: 'rgba(250,250,250,0.35)',
-    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.67)',
+    fontSize: 15,
     textAlign: 'center',
+    textDecorationLine: 'underline',
     marginTop: Spacing.md,
   },
   logo: {

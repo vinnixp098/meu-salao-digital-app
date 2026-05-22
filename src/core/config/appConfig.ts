@@ -1,3 +1,4 @@
+import axios from 'axios';
 export const Colors = {
   background: '#F5F0E8',
   dark1: '#4A4035',
@@ -31,3 +32,10 @@ export const Radius = {
 };
 
 export const APP_NAME = 'Lumien App';
+
+export const api = axios.create({
+    baseURL: 'http://192.168.4.53:8080/api/v1',
+    headers: {
+        'Content-Type': 'application/json',
+    },
+});
