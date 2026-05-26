@@ -14,7 +14,7 @@ export type StatusType =
   | 'success'
   | 'information';
 
-export interface Response {
+export interface IResponse {
   message: string;
   status: StatusType;
   data?:any;
@@ -23,7 +23,7 @@ export interface Response {
 
 export async function checkEmailService(
   email: string
-): Promise<Response> {
+): Promise<IResponse> {
   try {
     const response = await api.get<UserPreRegistro>(
       'usuario-pre-registro/buscar',

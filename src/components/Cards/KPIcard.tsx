@@ -2,10 +2,11 @@ import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors, Radius, Spacing } from '../../core/config/appConfig';
+import { formatarReais } from '@/utils/formateReal';
 
 interface Props {
   title: string;
-  value: string;
+  value: number;
   icon: React.ReactNode;
   gradientColors?: [string, string];
   style?: ViewStyle;
@@ -18,10 +19,11 @@ export function KPIcard({
   gradientColors = [Colors.gradientStart, Colors.gradientEnd],
   style,
 }: Props) {
+  console.log("value: ", value)
   return (
     <LinearGradient colors={gradientColors} style={[styles.card, style]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
       <View style={styles.iconWrap}>{icon}</View>
-      <Text style={styles.value}>{value}</Text>
+      <Text style={styles.value}>{title != "Faturamento" ? value : formatarReais(value)}</Text>
       <Text style={styles.title}>{title}</Text>
     </LinearGradient>
   );
@@ -44,7 +46,7 @@ const styles = StyleSheet.create({
   },
   value: {
     color: Colors.white,
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: '800',
   },
   title: {

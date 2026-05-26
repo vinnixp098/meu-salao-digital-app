@@ -4,6 +4,8 @@ import { Clock, User, Scissors } from 'lucide-react-native';
 import { IAtendimento } from '../../core/models/interfaces/IAtendimento';
 import { StatusBadge } from '../Badges/StatusBadge';
 import { Colors, Radius, Spacing } from '../../core/config/appConfig';
+import { formatarDataHora } from '@/utils/formateDate';
+import { formatarReais } from '@/utils/formateReal';
 
 interface Props {
   atendimento: IAtendimento;
@@ -11,9 +13,10 @@ interface Props {
 }
 
 export function AtendimentoCard({ atendimento, onPress }: Props) {
-  const total = atendimento.itens.reduce((acc, i) => acc + i.servico.valor, 0);
-  const profissionais = [...new Set(atendimento.itens.map((i) => i.profissional))].join(', ');
-  const servicos = atendimento.itens.map((i) => i.servico.nome).join(', ');
+  console.log("atendimento: ", atendimento)
+  const total = atendimento.valorTotal
+  // const profissionais = [...new Set(atendimento.itens.map((i) => i.profissional))].join(', ');
+  // const servicos = atendimento.itens.map((i) => i.servico.nome).join(', ');
 
   return (
     <TouchableOpacity style={styles.card} onPress={() => onPress(atendimento)} activeOpacity={0.8}>
@@ -21,20 +24,20 @@ export function AtendimentoCard({ atendimento, onPress }: Props) {
         <Text style={styles.cliente}>{atendimento.cliente}</Text>
         <StatusBadge status={atendimento.status} />
       </View>
-      <View style={styles.row}>
+      {/* <View style={styles.row}>
         <Scissors size={13} color={Colors.gradientEnd} />
         <Text style={styles.info} numberOfLines={1}>{servicos}</Text>
-      </View>
-      <View style={styles.row}>
+      </View> */}
+      {/* <View style={styles.row}>
         <User size={13} color={Colors.accent1} />
         <Text style={styles.info} numberOfLines={1}>{profissionais}</Text>
-      </View>
+      </View> */}
       <View style={styles.footer}>
         <View style={styles.row}>
           <Clock size={13} color={Colors.dark1} />
-          <Text style={styles.time}>{atendimento.horario}</Text>
+          <Text style={styles.time}>{formatarDataHora(atendimento.dataCriacao)}</Text>
         </View>
-        <Text style={styles.valor}>R$ {total.toFixed(2)}</Text>
+        <Text style={styles.valor}>{formatarReais(total)}</Text>
       </View>
     </TouchableOpacity>
   );

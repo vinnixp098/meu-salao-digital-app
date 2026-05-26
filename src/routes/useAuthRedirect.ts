@@ -1,24 +1,48 @@
 import { useEffect } from 'react';
-import { useRouter, useSegments } from 'expo-router';
-import { useSelector } from 'react-redux';
-import { RootState } from '../redux/store';
+import { useRouter } from 'expo-router';
+import { useDispatch } from 'react-redux';
+import { setLoading, setUser } from '@/redux/reducers/authReducer';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loginService } from '@/core/services/user/loginService';
 
 export function useAuthRedirect() {
   const router = useRouter();
-  const segments = useSegments();
-  const { isAuthenticated, loading } = useSelector((state: RootState) => state.auth);
+  const dispatch = useDispatch();
 
   useEffect(() => {
-    if (loading) return;
+    const checkCredencialsUser = async () => {
+      dispatch(setLoading(true));
 
-    const inApp = segments[0] === '(app)';
-    const inAuth = segments[0] === '(auth)';
-    const inIndex = segments.length === 0 || segments[0] === 'index';
+      try {
+        const email = await AsyncStorage.getItem('emailUser') || '';
+        const password = await AsyncStorage.getItem('passwordUser') || '';
 
-    if (isAuthenticated && (inAuth || inIndex)) {
-      router.replace('/(app)/dashboard');
-    } else if (!isAuthenticated && (inApp || inIndex)) {
-      router.replace('/(auth)');
-    }
-  }, [isAuthenticated, loading]);
+        if (!email || !password) {
+          router.replace('/(auth)');
+          return;
+        }
+
+        const response = await loginService(email, password);
+
+        if (response) {
+          dispatch(setUser({
+            email: response.email,
+            empresaId: response.empresaId,
+            name: response.usuario,
+            perfil: response.perfil,
+          }));
+
+          router.replace('/dashboard');
+        } else {
+          router.replace('/(auth)');
+        }
+      } catch (error) {
+        router.replace('/(auth)');
+      } finally {
+        dispatch(setLoading(false));
+      }
+    };
+
+    checkCredencialsUser();
+  }, []);
 }

@@ -4,12 +4,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch, RootState } from '../../redux/store';
-import { loginThunk, clearError } from '../../redux/reducers/authReducer';
+import { clearError, setAuthenticated, setUser } from '../../redux/reducers/authReducer';
 import { GradientButton } from '../../components/Buttons/GradientButton';
 import { Colors } from '../../core/config/appConfig';
 import { Scissors } from 'lucide-react-native';
 import { styles } from './styles';
 import { useRouter } from 'expo-router';
+import { loginService } from '@/core/services/user/loginService';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export function LoginScreen() {
   const dispatch = useDispatch<AppDispatch>();
@@ -24,9 +26,21 @@ export function LoginScreen() {
       Alert.alert('Atenção', 'Preencha e-mail e senha.');
       return;
     }
-    const result = await dispatch(loginThunk({ email, password }));
-    if (loginThunk.rejected.match(result)) {
-      Alert.alert('Erro', result.payload as string);
+    const response = await loginService(email, password);
+    
+    if (response) {
+      router.replace("/(app)/dashboard");
+      dispatch(setUser({
+        email: response.email,
+        empresaId: response.empresaId,
+        name: response.usuario,
+        perfil: response.perfil
+      }));
+      await AsyncStorage.setItem("emailUser", email);
+      await AsyncStorage.setItem("passwordUser", password);
+      dispatch(setAuthenticated(response.logado))
+    }else{
+      Alert.alert('Erro', "Usuário ou senha incorretos");
       dispatch(clearError());
     }
   }

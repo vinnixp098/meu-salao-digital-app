@@ -3,6 +3,9 @@ import { UserPreRegistro } from "@/core/services/user/checkEmailService";
 export interface IUser {
   name: string;
   email: string;
+  empresaId: number;
+  perfil: string
+
 }
 
 export interface IAuthState {

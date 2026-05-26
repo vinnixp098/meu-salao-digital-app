@@ -1,21 +1,24 @@
-export type AtendimentoStatus = 'Em andamento' | 'Agendado' | 'Finalizado' | 'Cancelado';
+export type AtendimentoStatus = 'EM_ANDAMENTO' | 'AGENDADO' | 'FINALIZADO' | 'CANCELADO';
 
 export interface IServicoItem {
-  nome: string;
-  valor: number;
-}
+  id: number;
+  atendimentoId: number;
+  empresaId: number;
+  servicoId: number;
+  usuarioId: number;
+  servicoDescricao: string;
+  usuarioNome: string;
+  valorTotal: number;
 
-export interface IAtendimentoItem {
-  servico: IServicoItem;
-  profissional: string;
 }
 
 export interface IAtendimento {
   id: string;
   cliente: string;
-  itens: IAtendimentoItem[];
-  data: string;
-  horario: string;
+  servicos: IServicoItem[];
+  dataCriacao: string;
+  dataAgendamento: string;
+  valorTotal: number;
   status: AtendimentoStatus;
 }
 

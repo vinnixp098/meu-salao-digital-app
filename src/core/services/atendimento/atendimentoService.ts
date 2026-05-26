@@ -1,56 +1,33 @@
-import { IAtendimento, IAtendimentoItem, AtendimentoStatus } from '../../models/interfaces/IAtendimento';
-import { mockAtendimentos } from './mockAtendimentos';
+import { api } from "@/core/config/appConfig";
+import { IResponse } from "../user/checkEmailService";
 
-let atendimentos: IAtendimento[] = [...mockAtendimentos];
+export async function buscarAtendimentosService(
+  empresa: any,
+  tipoTempo?: string,
+  dataInicio?: string,
+  dataFim?: string
+): Promise<IResponse> {
+  try {
+    const response = await api.get(
+      'atendimento/buscar',
+      {
+        params: { empresaId: empresa, tipoTempo, dataInicio, dataFim },
+      }
+    );
 
-export async function getAtendimentos(): Promise<IAtendimento[]> {
-  await new Promise((resolve) => setTimeout(resolve, 600));
-  return [...atendimentos];
-}
+    return {
+      message: 'Atendimentos encontrados com sucesso!',
+      status: 'success',
+      data: response.data,
+    };
+  } catch (error: any) {
+    console.log(error?.response?.data || error.message);
 
-export async function updateAtendimentoStatus(id: string, status: AtendimentoStatus): Promise<IAtendimento> {
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  const index = atendimentos.findIndex((a) => a.id === id);
-  if (index === -1) throw new Error('Atendimento não encontrado.');
-  atendimentos[index] = { ...atendimentos[index], status };
-  return atendimentos[index];
-}
-
-export async function addItem(id: string, item: IAtendimentoItem): Promise<IAtendimento> {
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  const index = atendimentos.findIndex((a) => a.id === id);
-  if (index === -1) throw new Error('Atendimento não encontrado.');
-  atendimentos[index] = { ...atendimentos[index], itens: [...atendimentos[index].itens, item] };
-  return atendimentos[index];
-}
-
-export async function removeItem(id: string, nomeServico: string): Promise<IAtendimento> {
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  const index = atendimentos.findIndex((a) => a.id === id);
-  if (index === -1) throw new Error('Atendimento não encontrado.');
-  atendimentos[index] = {
-    ...atendimentos[index],
-    itens: atendimentos[index].itens.filter((i) => i.servico.nome !== nomeServico),
-  };
-  return atendimentos[index];
-}
-
-export type NovoAtendimento = Omit<IAtendimento, 'id'>;
-
-export async function createAtendimento(data: NovoAtendimento): Promise<IAtendimento> {
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  const novo: IAtendimento = { ...data, id: String(Date.now()) };
-  atendimentos = [novo, ...atendimentos];
-  return novo;
-}
-
-export async function updateItem(id: string, nomeServico: string, item: IAtendimentoItem): Promise<IAtendimento> {
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  const index = atendimentos.findIndex((a) => a.id === id);
-  if (index === -1) throw new Error('Atendimento não encontrado.');
-  atendimentos[index] = {
-    ...atendimentos[index],
-    itens: atendimentos[index].itens.map((i) => i.servico.nome === nomeServico ? item : i),
-  };
-  return atendimentos[index];
+    return {
+      message:
+        error?.response?.data?.message ||
+        'Não foi possível buscar os atendimentos',
+      status: 'error',
+    };
+  }
 }

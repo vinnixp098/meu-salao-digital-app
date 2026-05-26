@@ -1,9 +1,4 @@
-import axios from 'axios';
-
-export interface LoginCredentials {
-  email: string;
-  password: string;
-}
+import { api } from '@/core/config/appConfig';
 
 export interface LoginResponse {
   logado: boolean;
@@ -15,27 +10,23 @@ export interface LoginResponse {
   empresaName: string;
 }
 
-const api = axios.create({
-  baseURL: 'http://192.168.1.10:8080/api/v1',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
-
 export async function loginService(
-  credentials: LoginCredentials
+  email: string,
+  password: string
 ): Promise<LoginResponse> {
   try {
-    const { data } = await api.post<LoginResponse>(
+    const response = await api.post<LoginResponse>(
       '/usuario/login',
       {
-        email: credentials.email,
-        senha: credentials.password,
+        email,
+        senha: password,
       }
     );
 
-    if (!data.logado) {
-      throw new Error(data.mensagem);
+    const data = response.data;
+
+    if (!data) {
+      throw new Error("Erro ao fazer login!");
     }
 
     return data;

@@ -8,7 +8,7 @@ export const styles = StyleSheet.create({
   searchWrap: { flex: 1 },
   addBtn: { borderRadius: Radius.md, overflow: 'hidden' },
   addBtnGradient: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md },
-  selectWrap: { marginVertical: Spacing.sm, zIndex: 10 },
+  selectWrap: { marginVertical: Spacing.sm, zIndex: 10, flex: 1 },
   selectBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Colors.white, borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(74,64,53,0.18)', paddingHorizontal: Spacing.md, paddingVertical: 11 },
   selectValue: { fontSize: 13, fontWeight: '600', color: Colors.dark1 },
   dropdown: { position: 'absolute', top: 46, left: 0, right: 0, backgroundColor: Colors.white, borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(74,64,53,0.15)', shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 8, elevation: 10, overflow: 'hidden' },

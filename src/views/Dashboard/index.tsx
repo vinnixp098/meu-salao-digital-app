@@ -1,53 +1,153 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+} from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch, RootState } from '../../redux/store';
-import { fetchAtendimentos } from '../../redux/reducers/atendimentoReducer';
 import { Header } from '../../components/Header/Header';
 import { KPIcard } from '../../components/Cards/KPIcard';
 import { AtendimentoCard } from '../../components/Cards/AtendimentoCard';
 import { Loading } from '../../components/Loading/Loading';
 import { Colors } from '../../core/config/appConfig';
 import { Users, Clock, CheckCircle, DollarSign } from 'lucide-react-native';
-import { IAtendimento } from '../../core/models/interfaces/IAtendimento';
+import { AtendimentoStatus, IAtendimento } from '../../core/models/interfaces/IAtendimento';
 import { useRouter } from 'expo-router';
 import { styles } from './styles';
+import { buscaUltimosAtendimentosService } from '@/core/services/dashboard/atendimentosService';
+import { buscaIndicadoresService } from '@/core/services/dashboard/indicadoresService';
 
 type Periodo = 'Hoje' | 'Semana' | 'Mês';
 const PERIODOS: Periodo[] = ['Hoje', 'Semana', 'Mês'];
 
-const KPI_MOCK: Record<Periodo, { atendimentos: number; emAndamento: number; finalizados: number; faturamento: number }> = {
-  Hoje:   { atendimentos: 8,  emAndamento: 3, finalizados: 4,  faturamento: 620   },
-  Semana: { atendimentos: 47, emAndamento: 9, finalizados: 31, faturamento: 4380  },
-  Mês:    { atendimentos: 183, emAndamento: 12, finalizados: 154, faturamento: 18750 },
+const returnTipoTempo = (periodo: Periodo) => {
+  switch (periodo) {
+    case 'Hoje':
+      return 'DIA';
+    case 'Semana':
+      return 'SEMANA';
+    case 'Mês':
+      return 'MES';
+    default:
+      return 'DIA';
+  }
 };
+
+export const returnStatus = (status: AtendimentoStatus) => {
+  switch (status) {
+    case 'EM_ANDAMENTO':
+      return 'Em andamento';
+    case 'AGENDADO':
+      return 'Agendado';
+    case 'CANCELADO':
+      return 'Cancelado';
+    default:
+      return 'Finalizado';
+  }
+};
+
+interface IKPI {
+  atendimentos: number,
+  emAndamento: number,
+  finalizados: number,
+  faturamento: number
+}
 
 export function DashboardScreen() {
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
+
   const { list, loading } = useSelector((state: RootState) => state.atendimento);
+  const { user } = useSelector((state: RootState) => state.auth);
+
+  const [atendimentos, setAtendimentos] = useState<IAtendimento[]>([]);
+  const [indicadores, setIndicadores] = useState<IKPI>({
+    atendimentos: 0,
+    emAndamento: 0,
+    finalizados: 0,
+    faturamento: 0
+  });
   const [periodo, setPeriodo] = useState<Periodo>('Hoje');
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => { dispatch(fetchAtendimentos()); }, []);
+  useEffect(() => {
+    handleBuscaUltimosAtendimentos();
+    handleBuscaIndicadores()
+  }, [refreshing, periodo]);
 
-  const kpi = KPI_MOCK[periodo];
-  const ultimos = list.slice(0, 3);
+  const handleBuscaUltimosAtendimentos = async () => {
+    const response = await buscaUltimosAtendimentosService(user?.empresaId);
 
-  if (loading && list.length === 0) return <Loading message="Carregando dashboard..." />;
+    if (response.data) {
+      setAtendimentos(response.data);
+    }
+  };
+
+  const handleBuscaIndicadores = async () => {
+    const response = await buscaIndicadoresService(user?.empresaId, returnTipoTempo(periodo));
+
+    if (response.data) {
+      setIndicadores(response.data);
+    } else {
+      setIndicadores({
+        atendimentos: 0,
+        emAndamento: 0,
+        finalizados: 0,
+        faturamento: 0
+      });
+    }
+  };
+
+  const onRefresh = async () => {
+    try {
+      setRefreshing(true);
+      setTimeout(setRefreshing, 2000)
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  if (loading && list.length === 0) {
+    return <Loading message="Carregando dashboard..." />;
+  }
 
   return (
     <View style={styles.screen}>
       <Header />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Colors.statusAndamento}
+            colors={[Colors.statusAgendado]}
+          />
+        }
+      >
         <View style={styles.periodoRow}>
           {PERIODOS.map((p) => (
             <TouchableOpacity
               key={p}
-              style={[styles.periodoChip, periodo === p && styles.periodoChipActive]}
+              style={[
+                styles.periodoChip,
+                periodo === p && styles.periodoChipActive,
+              ]}
               onPress={() => setPeriodo(p)}
             >
-              <Text style={[styles.periodoText, periodo === p && styles.periodoTextActive]}>{p}</Text>
+              <Text
+                style={[
+                  styles.periodoText,
+                  periodo === p && styles.periodoTextActive,
+                ]}
+              >
+                {p}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -55,19 +155,61 @@ export function DashboardScreen() {
         <Text style={styles.sectionTitle}>Resumo — {periodo}</Text>
 
         <View style={styles.kpiRow}>
-          <KPIcard title="Atendimentos" value={String(kpi.atendimentos)} icon={<Users size={22} color={Colors.white} />} gradientColors={[Colors.gradientStart, Colors.gradientEnd]} style={styles.kpi} />
-          <KPIcard title="Em Andamento" value={String(kpi.emAndamento)} icon={<Clock size={22} color={Colors.white} />} gradientColors={[Colors.accent1, '#5A8A6A']} style={styles.kpi} />
+          <KPIcard
+            title="Atendimentos"
+            value={indicadores.atendimentos}
+            icon={<Users size={22} color={Colors.white} />}
+            gradientColors={[Colors.gradientStart, Colors.gradientEnd]}
+            style={styles.kpi}
+          />
+
+          <KPIcard
+            title="Em Andamento"
+            value={indicadores.emAndamento}
+            icon={<Clock size={22} color={Colors.white} />}
+            gradientColors={[Colors.accent1, '#5A8A6A']}
+            style={styles.kpi}
+          />
         </View>
 
         <View style={styles.kpiRow}>
-          <KPIcard title="Finalizados" value={String(kpi.finalizados)} icon={<CheckCircle size={22} color={Colors.white} />} gradientColors={[Colors.dark1, Colors.dark2]} style={styles.kpi} />
-          <KPIcard title="Faturamento" value={`R$${kpi.faturamento.toLocaleString('pt-BR')}`} icon={<DollarSign size={22} color={Colors.white} />} gradientColors={[Colors.accent2, '#A8882C']} style={styles.kpi} />
+          <KPIcard
+            title="Finalizados"
+            value={indicadores.finalizados}
+            icon={<CheckCircle size={22} color={Colors.white} />}
+            gradientColors={[Colors.dark1, Colors.dark2]}
+            style={styles.kpi}
+          />
+
+          <KPIcard
+            title="Faturamento"
+            value={indicadores.faturamento}
+            icon={<DollarSign size={22} color={Colors.white} />}
+            gradientColors={[Colors.accent2, '#A8882C']}
+            style={styles.kpi}
+          />
         </View>
 
-        <Text style={styles.sectionTitle}>Últimos Atendimentos</Text>
-        {ultimos.map((a: IAtendimento) => (
-          <AtendimentoCard key={a.id} atendimento={a} onPress={() => router.push('/(app)/atendimento')} />
-        ))}
+
+
+        {atendimentos.length ?
+          (
+            <>
+              <Text style={styles.sectionTitle}>Últimos Atendimentos</Text>
+
+              {atendimentos.slice(-6).map((a: IAtendimento) => (
+                <AtendimentoCard
+                  key={a.id}
+                  atendimento={a}
+                  onPress={() => {
+                    // router.push('/(app)/atendimento')
+                  }}
+                />
+              ))}
+            </>) : (
+            <Text style={styles.sectionTitle}>Sem novos atendimentos</Text>
+          )
+        }
       </ScrollView>
     </View>
   );

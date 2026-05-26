@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch, RootState } from '../../redux/store';
-import { loginThunk, clearError, setUserPreRegistro, resetUserPreRegistro, } from '../../redux/reducers/authReducer';
+import { setUserPreRegistro, resetUserPreRegistro, } from '../../redux/reducers/authReducer';
 import { GradientButton } from '../../components/Buttons/GradientButton';
 import { Colors } from '../../core/config/appConfig';
 import { Scissors, ShieldCheck, X } from 'lucide-react-native';
