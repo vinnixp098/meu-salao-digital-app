@@ -13,7 +13,7 @@ interface Props {
 }
 
 export function AtendimentoCard({ atendimento, onPress }: Props) {
-  console.log("atendimento: ", atendimento)
+  // console.log("atendimento: ", atendimento)
   const total = atendimento.valorTotal
   // const profissionais = [...new Set(atendimento.itens.map((i) => i.profissional))].join(', ');
   // const servicos = atendimento.itens.map((i) => i.servico.nome).join(', ');

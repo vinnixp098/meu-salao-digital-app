@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AtendimentoStatus } from '../../core/models/interfaces/IAtendimento';
 import { Colors, Radius } from '../../core/config/appConfig';
-import { returnStatus } from '@/views/Dashboard';
+import { returnStatus } from '@/utils/returnStatus';
 
 const STATUS_CONFIG: Record<AtendimentoStatus, { bg: string; text: string }> = {
   'EM_ANDAMENTO': { bg: 'rgba(122,158,135,0.18)', text: Colors.statusAndamento },

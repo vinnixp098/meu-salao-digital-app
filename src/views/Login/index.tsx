@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch, RootState } from '../../redux/store';
-import { clearError, setAuthenticated, setUser } from '../../redux/reducers/authReducer';
+import { clearError, setAuthenticated, setLoading, setUser } from '../../redux/reducers/authReducer';
 import { GradientButton } from '../../components/Buttons/GradientButton';
 import { Colors } from '../../core/config/appConfig';
 import { Scissors } from 'lucide-react-native';
@@ -27,9 +27,10 @@ export function LoginScreen() {
       return;
     }
     const response = await loginService(email, password);
-    
-    if (response) {
-      router.replace("/(app)/dashboard");
+
+    console.log("result: ", response)
+
+    if (response.logado) {
       dispatch(setUser({
         email: response.email,
         empresaId: response.empresaId,
@@ -39,7 +40,9 @@ export function LoginScreen() {
       await AsyncStorage.setItem("emailUser", email);
       await AsyncStorage.setItem("passwordUser", password);
       dispatch(setAuthenticated(response.logado))
-    }else{
+      dispatch(setLoading(false))
+      router.replace("/(app)/dashboard");
+    } else {
       Alert.alert('Erro', "Usuário ou senha incorretos");
       dispatch(clearError());
     }
@@ -69,7 +72,7 @@ export function LoginScreen() {
                 <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="••••••" placeholderTextColor="rgba(250,250,250,0.35)" secureTextEntry />
               </View>
               <GradientButton label="Entrar" onPress={handleLogin} loading={loading} style={styles.btn} />
-              <Text onPress={()=>{
+              <Text onPress={() => {
                 router.push("/(auth)/cadastro")
               }} style={styles.hint}>Cadastre-se</Text>
             </BlurView>

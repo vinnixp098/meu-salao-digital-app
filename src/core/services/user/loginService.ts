@@ -26,15 +26,41 @@ export async function loginService(
     const data = response.data;
 
     if (!data) {
-      throw new Error("Erro ao fazer login!");
+      console.log("Erro ao fazer login!");
+      return {
+        logado: false,
+        email: '',
+        mensagem: 'Usuário ou senha inválidos',
+        perfil: '',
+        usuario: '',
+        empresaId: 0,
+        empresaName: '',
+      }
     }
 
-    return data;
+    return {
+      email: data.email,
+      logado: true,
+      mensagem: data.mensagem,
+      perfil: data.perfil,
+      usuario: data.usuario,
+      empresaId: data.empresaId,
+      empresaName: data.empresaName,
+    };
   } catch (error: any) {
-    throw new Error(
+    console.log(
       error?.response?.data?.mensagem ||
       error?.message ||
       'Erro ao realizar login'
     );
+    return {
+      logado: false,
+      email: '',
+      mensagem: 'Erro ao fazer login',
+      perfil: '',
+      usuario: '',
+      empresaId: 0,
+      empresaName: '',
+    }
   }
 }

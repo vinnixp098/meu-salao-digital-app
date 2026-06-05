@@ -9,7 +9,15 @@ export interface IServicoItem {
   servicoDescricao: string;
   usuarioNome: string;
   valorTotal: number;
+}
 
+export interface IServico {
+  id: number,
+  descricao: string,
+  valor: number,
+  valor_promocao: number,
+  empresaId: number,
+  promocao_ativo: boolean
 }
 
 export interface IAtendimento {

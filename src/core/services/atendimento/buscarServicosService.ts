@@ -2,17 +2,18 @@ import { api } from "@/core/config/appConfig";
 import { IResponse } from "../user/checkEmailService";
 
 export async function buscarServicosService(
-  empresa: any,
-  atendimentoId: any,
+  empresaId: any,
 
 ): Promise<IResponse> {
   try {
     const response = await api.get(
-      'atendimento-servico/buscar',
+      'servico/buscar',
       {
-        params: { empresaId: empresa, atendimentoId},
+        params: { empresaId },
       }
     );
+
+    console.log("servicos: ", response.data)
 
     return {
       message: 'Serviços encontrados com sucesso!',

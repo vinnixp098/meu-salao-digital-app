@@ -49,6 +49,12 @@ export const styles = StyleSheet.create({
   saveBtnGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: Spacing.md, paddingHorizontal: Spacing.lg },
   saveBtnText: { color: Colors.white, fontSize: 15, fontWeight: '700' },
   saveBtn: { borderRadius: Radius.lg, overflow: 'hidden', minWidth: 140 },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.dark1,
+    marginBottom: Spacing.sm,
+  },
 });
 
 export const si = StyleSheet.create({

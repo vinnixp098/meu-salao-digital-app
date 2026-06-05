@@ -34,8 +34,9 @@ export const Radius = {
 export const APP_NAME = 'Lumien App';
 
 export const api = axios.create({
-    baseURL: 'http://192.168.4.53:8080/api/v1',
-    headers: {
-        'Content-Type': 'application/json',
-    },
+  baseURL: 'https://meu-salao-digital-api.onrender.com/api/v1',
+  // baseURL: 'http://192.168.4.53:8080/api/v1',
+  headers: {
+    'Content-Type': 'application/json',
+  },
 });

@@ -14,8 +14,8 @@ export function useAuthRedirect() {
       dispatch(setLoading(true));
 
       try {
-        const email = await AsyncStorage.getItem('emailUser') || '';
-        const password = await AsyncStorage.getItem('passwordUser') || '';
+        const email = await AsyncStorage.getItem('emailUser');
+        const password = await AsyncStorage.getItem('passwordUser');
 
         if (!email || !password) {
           router.replace('/(auth)');
@@ -24,18 +24,20 @@ export function useAuthRedirect() {
 
         const response = await loginService(email, password);
 
-        if (response) {
-          dispatch(setUser({
-            email: response.email,
-            empresaId: response.empresaId,
-            name: response.usuario,
-            perfil: response.perfil,
-          }));
-
-          router.replace('/dashboard');
-        } else {
+        if (!response?.logado) {
           router.replace('/(auth)');
+          return;
         }
+
+        dispatch(setUser({
+          email: response.email,
+          empresaId: response.empresaId,
+          name: response.usuario,
+          perfil: response.perfil,
+        }));
+
+        router.replace('/dashboard');
+
       } catch (error) {
         router.replace('/(auth)');
       } finally {

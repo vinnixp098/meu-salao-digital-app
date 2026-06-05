@@ -8,7 +8,7 @@ const initialState: IAuthState = {
   token: null,
   user: null,
   userPreRegistro: null,
-  loading: true,
+  loading: false,
   error: null,
 };
 

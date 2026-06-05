@@ -19,7 +19,6 @@ export function KPIcard({
   gradientColors = [Colors.gradientStart, Colors.gradientEnd],
   style,
 }: Props) {
-  console.log("value: ", value)
   return (
     <LinearGradient colors={gradientColors} style={[styles.card, style]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
       <View style={styles.iconWrap}>{icon}</View>

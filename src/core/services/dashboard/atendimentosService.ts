@@ -3,7 +3,7 @@ import { IResponse } from "../user/checkEmailService";
 
 export async function buscaUltimosAtendimentosService(
   empresa: any,
-  status: string
+  status: string | null
 ): Promise<IResponse> {
   try {
     const response = await api.get(

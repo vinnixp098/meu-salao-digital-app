@@ -36,19 +36,6 @@ const returnTipoTempo = (periodo: Periodo) => {
   }
 };
 
-export const returnStatus = (status: AtendimentoStatus) => {
-  switch (status) {
-    case 'EM_ANDAMENTO':
-      return 'Em andamento';
-    case 'AGENDADO':
-      return 'Agendado';
-    case 'CANCELADO':
-      return 'Cancelado';
-    default:
-      return 'Finalizado';
-  }
-};
-
 interface IKPI {
   atendimentos: number,
   emAndamento: number,
@@ -60,7 +47,6 @@ export function DashboardScreen() {
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
 
-  const { list, loading } = useSelector((state: RootState) => state.atendimento);
   const { user } = useSelector((state: RootState) => state.auth);
 
   const [atendimentos, setAtendimentos] = useState<IAtendimento[]>([]);
@@ -72,17 +58,29 @@ export function DashboardScreen() {
   });
   const [periodo, setPeriodo] = useState<Periodo>('Hoje');
   const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     handleBuscaUltimosAtendimentos();
     handleBuscaIndicadores()
-  }, [refreshing, periodo]);
+  }, [refreshing]);
+
+  useEffect(() => {
+    handleBuscaUltimosAtendimentos();
+    handleBuscaIndicadores()
+  }, [periodo]);
 
   const handleBuscaUltimosAtendimentos = async () => {
-    const response = await buscaUltimosAtendimentosService(user?.empresaId);
+    setAtendimentos([]);
+    setLoading(true);
+    const response = await buscaUltimosAtendimentosService(user?.empresaId, null);
 
     if (response.data) {
       setAtendimentos(response.data);
+      setLoading(false);
+    } else {
+      setAtendimentos([]);
+      setLoading(false);
     }
   };
 
@@ -109,10 +107,6 @@ export function DashboardScreen() {
       setRefreshing(false);
     }
   };
-
-  if (loading && list.length === 0) {
-    return <Loading message="Carregando dashboard..." />;
-  }
 
   return (
     <View style={styles.screen}>
@@ -192,24 +186,32 @@ export function DashboardScreen() {
 
 
 
-        {atendimentos.length ?
-          (
-            <>
-              <Text style={styles.sectionTitle}>Últimos Atendimentos</Text>
+        {!loading ? <View>
+          {atendimentos.length ?
+            (
+              <View>
+                <Text style={styles.sectionTitle}>Últimos Atendimentos</Text>
 
-              {atendimentos.slice(-6).map((a: IAtendimento) => (
-                <AtendimentoCard
-                  key={a.id}
-                  atendimento={a}
-                  onPress={() => {
-                    // router.push('/(app)/atendimento')
-                  }}
-                />
-              ))}
-            </>) : (
-            <Text style={styles.sectionTitle}>Sem novos atendimentos</Text>
-          )
-        }
+                {atendimentos.slice(-6).map((a: IAtendimento) => (
+                  <AtendimentoCard
+                    key={a.id}
+                    atendimento={a}
+                    onPress={() => {
+                      // router.push('/(app)/atendimento')
+                    }}
+                  />
+                ))}
+              </View>
+            ) : 
+            
+            (
+              <Text style={styles.sectionTitle}>Sem novos atendimentos</Text>
+            )
+          }
+        </View> : (
+          <Loading message="Buscando atendimentos..." />
+        )}
+
       </ScrollView>
     </View>
   );
