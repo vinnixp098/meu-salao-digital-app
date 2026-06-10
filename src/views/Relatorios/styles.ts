@@ -144,6 +144,31 @@ export const styles = StyleSheet.create({
     borderColor: 'rgba(196,133,90,0.25)',
   },
   detailsBtnText: { fontSize: 12, color: Colors.gradientEnd, fontWeight: '700' },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.dark1,
+    marginBottom: Spacing.sm,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  kpi: { flex: 1 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: 0 },
+  searchWrap: { flex: 1 },
+  addBtn: { borderRadius: Radius.md, overflow: 'hidden' },
+  addBtnGradient: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md },
+  selectWrap: { marginVertical: Spacing.sm, zIndex: 10, flex: 1 },
+  selectBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Colors.white, borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(74,64,53,0.18)', paddingHorizontal: Spacing.md, paddingVertical: 11 },
+  selectValue: { fontSize: 13, fontWeight: '600', color: Colors.dark1 },
+  dropdown: { position: 'absolute', top: 46, left: 0, right: 0, backgroundColor: Colors.white, borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(74,64,53,0.15)', shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 8, elevation: 10, overflow: 'hidden' },
+  dropdownItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.md, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(74,64,53,0.06)' },
+  dropdownItemActive: { backgroundColor: Colors.dark1 },
+  dropdownText: { fontSize: 13, fontWeight: '600', color: Colors.dark1 },
+  dropdownTextActive: { color: Colors.white },
+
 });
 
 export const modal = StyleSheet.create({
@@ -190,4 +215,88 @@ export const modal = StyleSheet.create({
   rowValue: { fontSize: 14, color: Colors.dark1, fontWeight: '600', marginTop: 1 },
   rowValueHighlight: { color: Colors.gradientEnd, fontSize: 16, fontWeight: '800' },
   btn: { marginTop: Spacing.sm },
+  sectionTitle: {
+    color: Colors.white,
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: 12,
+    marginTop: 8,
+  },
+
+  serviceCard: {
+    backgroundColor: '#696969ff',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.05)',
+  },
+
+  serviceHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  serviceName: {
+    color: Colors.white,
+    fontSize: 15,
+    fontWeight: '600',
+    flex: 1,
+  },
+
+  serviceValue: {
+    color: Colors.gradientEnd,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+
+  serviceProfessional: {
+    color: Colors.light1,
+    fontSize: 13,
+    marginTop: 6,
+  },
+
+  servicosContainer: {
+    marginBottom: 12,
+  },
+
+  servicoItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(142, 18, 18, 0.06)",
+    
+  },
+
+  servicoLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
+
+  servicoInfo: {
+    marginLeft: 8,
+    flex: 1,
+  },
+
+  servicoNome: {
+    color: Colors.dark2,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+
+  servicoProfissional: {
+    color: Colors.dark2,
+    fontSize: 11,
+  },
+
+  servicoValor: {
+    color: Colors.gradientEnd,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+
 });

@@ -12,10 +12,14 @@ import { styles } from './styles';
 import { useRouter } from 'expo-router';
 import { loginService } from '@/core/services/user/loginService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Eye, EyeOff } from "lucide-react-native";
+import { setNotificator } from '@/redux/reducers/appReducer';
 
 export function LoginScreen() {
   const dispatch = useDispatch<AppDispatch>();
   const { loading } = useSelector((state: RootState) => state.auth);
+  const [showPassword, setShowPassword] = useState(false);
+
   const router = useRouter();
 
   const [email, setEmail] = useState('');
@@ -23,28 +27,46 @@ export function LoginScreen() {
 
   async function handleLogin() {
     if (!email || !password) {
-      Alert.alert('Atenção', 'Preencha e-mail e senha.');
+      dispatch(setNotificator({
+        message: "Preencha todos os campos corretamente.",
+        status: "info",
+        time: 3000,
+        visible: true
+      }))
       return;
     }
     const response = await loginService(email, password);
 
     console.log("result: ", response)
 
-    if (response.logado) {
+    if (!response.logado) {
+      dispatch(setNotificator({
+        message: response?.mensagem || "Usuário ou senha inválidos.",
+        status: "error",
+        time: 3000,
+        visible: true
+      }))
+      dispatch(clearError());
+    } else {
       dispatch(setUser({
+        logado: response.logado,
         email: response.email,
         empresaId: response.empresaId,
         name: response.usuario,
-        perfil: response.perfil
+        perfil: response.perfil,
+        empresaName: response.empresaName
       }));
       await AsyncStorage.setItem("emailUser", email);
       await AsyncStorage.setItem("passwordUser", password);
       dispatch(setAuthenticated(response.logado))
       dispatch(setLoading(false))
-      router.replace("/(app)/dashboard");
-    } else {
-      Alert.alert('Erro', "Usuário ou senha incorretos");
-      dispatch(clearError());
+      if (response.perfil == "ADMIN") {
+        router.replace("/(app)/dashboard");
+      } else {
+        router.replace("/(app)/atendimento");
+      }
+
+
     }
   }
 
@@ -69,9 +91,35 @@ export function LoginScreen() {
               </View>
               <View style={styles.inputWrap}>
                 <Text style={styles.label}>Senha</Text>
-                <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="••••••" placeholderTextColor="rgba(250,250,250,0.35)" secureTextEntry />
+
+                <View style={styles.passwordContainer}>
+                  <TextInput
+                    style={styles.passwordInput}
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder="••••••"
+                    placeholderTextColor="rgba(250,250,250,0.35)"
+                    secureTextEntry={!showPassword}
+                  />
+
+                  <TouchableWithoutFeedback
+                    onPress={() => setShowPassword(!showPassword)}
+                  >
+                    <View style={styles.eyeButton}>
+                      {showPassword ? (
+                        <EyeOff size={20} color="rgba(255,255,255,0.7)" />
+                      ) : (
+                        <Eye size={20} color="rgba(255,255,255,0.7)" />
+                      )}
+                    </View>
+                  </TouchableWithoutFeedback>
+                </View>
               </View>
               <GradientButton label="Entrar" onPress={handleLogin} loading={loading} style={styles.btn} />
+              <Text onPress={() => {
+                router.push("/(auth)/alterar_senha")
+              }} style={styles.hint}>Esqueceu a senha?</Text>
+
               <Text onPress={() => {
                 router.push("/(auth)/cadastro")
               }} style={styles.hint}>Cadastre-se</Text>

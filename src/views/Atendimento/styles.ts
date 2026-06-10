@@ -39,7 +39,7 @@ export const styles = StyleSheet.create({
   servicosListNome: { flex: 1, fontSize: 13, color: Colors.dark1, fontWeight: '500' },
   servicosListValor: { fontSize: 13, color: Colors.gradientEnd, fontWeight: '700', marginRight: Spacing.sm },
   addServicoBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.gradientEnd, alignSelf: 'flex-start', marginBottom: Spacing.sm },
-  addServicoBtnText: { fontSize: 13, color: Colors.gradientEnd, fontWeight: '600' },
+  addServicoBtnText: { textAlign: "center", fontSize: 13, color: Colors.gradientEnd, fontWeight: '600' },
   servicoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.sm },
   servicoChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(74,64,53,0.2)', backgroundColor: Colors.white },
   servicoChipText: { fontSize: 12, color: Colors.dark1, fontWeight: '600' },

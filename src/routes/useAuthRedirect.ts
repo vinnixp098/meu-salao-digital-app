@@ -32,11 +32,19 @@ export function useAuthRedirect() {
         dispatch(setUser({
           email: response.email,
           empresaId: response.empresaId,
+          empresaName: response.empresaName,
+          logado: response.logado,
           name: response.usuario,
           perfil: response.perfil,
         }));
 
-        router.replace('/dashboard');
+        if (response.perfil == "ADMIN") {
+          router.replace('/(app)/dashboard');
+        } else {
+          router.replace('/(app)/atendimento');
+        }
+
+
 
       } catch (error) {
         router.replace('/(auth)');

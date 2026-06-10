@@ -16,12 +16,12 @@ function RootNavigator() {
 
   return (
     <View style={styles.flex}>
-      <NotificationBar
+      {notificator.visible && <NotificationBar
         status={notificator.status}
         message={notificator.message}
         time={notificator.time}
-        setAtivar={notificator.setAtivar}
-      />
+        visible={notificator.visible}
+      />}
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />

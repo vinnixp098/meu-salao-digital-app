@@ -2,8 +2,8 @@ import { api } from "@/core/config/appConfig";
 import { IResponse } from "../user/checkEmailService";
 
 export async function changeStatusService(
-    atendimentoId: any,
-    status: string
+    atendimentoId?: number,
+    status?: string
 
 ): Promise<IResponse> {
 
@@ -11,11 +11,18 @@ export async function changeStatusService(
     console.log("status: ", status)
     try {
         const response = await api.put(
-            'atendimento/alterar-status',
+            '/atendimento/alterar-status',
+            null,
             {
-                params: { atendimentoId, status },
+                params: {
+                    atendimentoId,
+                    status,
+                },
             }
         );
+
+        console.log("responseData: ", response.data)
+
 
         if (response.status !== 200) {
             return {
@@ -26,9 +33,8 @@ export async function changeStatusService(
         }
 
         return {
-            message: 'Serviços encontrados com sucesso!',
-            status: 'success',
-            data: response.data,
+            message: 'Status alterado com sucesso!',
+            status: 'success'
         };
     } catch (error: any) {
         console.log(error?.response?.data || error.message);

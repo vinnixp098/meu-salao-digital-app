@@ -1,4 +1,5 @@
 import { api } from '@/core/config/appConfig';
+import { LoginResponse } from './loginService';
 
 export interface UserPreRegistro {
   id: number;
@@ -17,7 +18,7 @@ export type StatusType =
 export interface IResponse {
   message: string;
   status: StatusType;
-  data?:any;
+  data?: any | LoginResponse;
 }
 
 
@@ -25,12 +26,21 @@ export async function checkEmailService(
   email: string
 ): Promise<IResponse> {
   try {
-    const response = await api.get<UserPreRegistro>(
-      'usuario-pre-registro/buscar',
+    const response = await api.get(
+      'usuario/buscar-todos',
       {
         params: { email },
       }
     );
+
+    console.log("responseee: ", response.data)
+
+    if (response.data.length == 0) {
+      return {
+        message: 'Email não encontrado. Utilize um email cadastrado.',
+        status: 'error',
+      }
+    }
 
     return {
       message: 'Email encontrado na base de dados',

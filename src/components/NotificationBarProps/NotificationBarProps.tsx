@@ -13,29 +13,38 @@ import {
   Clock3,
   X,
 } from 'lucide-react-native';
-import { StatusType } from '@/core/services/user/checkEmailService';
+import { useDispatch } from 'react-redux';
+import { setNotificator } from '@/redux/reducers/appReducer';
 
 export interface NotificationBarProps {
-  status: StatusType;
   message: string;
+  status: "success" | "error" | "warning" | "info";
   time?: number;
-  setAtivar: (value: boolean) => void;
+  visible: boolean;
 }
 
 export default function NotificationBar({
   status,
   message,
-  time = 3000,
-  setAtivar,
+  time = 3000
 }: NotificationBarProps) {
   const translateY = useRef(new Animated.Value(-120)).current;
+
+  const dispatch = useDispatch()
 
   useEffect(() => {
     abrir();
 
     const timer = setTimeout(() => {
       fechar();
-    }, time);
+      dispatch(setNotificator({
+        message: "",
+        status: "success",
+        time: 0,
+        visible: false
+      
+      }))
+    }, time || 2000);
 
     return () => clearTimeout(timer);
   }, []);
@@ -54,7 +63,6 @@ export default function NotificationBar({
       duration: 300,
       useNativeDriver: true,
     }).start(() => {
-      setAtivar(false);
     });
   };
 
@@ -72,23 +80,19 @@ export default function NotificationBar({
           Icon: AlertCircle,
         };
 
-      case 'pending':
+      case 'warning':
         return {
           backgroundColor: '#ca8a04',
           Icon: Clock3,
         };
 
-      case 'information':
+      case 'info':
         return {
-          backgroundColor: '#2563eb',
-          Icon: Info,
+          backgroundColor: '#0481caff',
+          Icon: Clock3,
         };
 
-      default:
-        return {
-          backgroundColor: '#2563eb',
-          Icon: Info,
-        };
+
     }
   };
 

@@ -32,4 +32,14 @@ export const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: 'rgba(255,255,255,0.1)',
   },
+
+  userPerfil: {
+  
+    padding: 4,
+    borderRadius: 8,
+    color: "white",
+    fontSize: 10,
+    backgroundColor: '#5A8A6A',
+  }
+
 });

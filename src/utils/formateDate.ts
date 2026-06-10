@@ -6,7 +6,7 @@ export const formatarData = (data: string | Date): string => {
   }).format(new Date(data));
 };
 
-export const formatarDataHora = (data: string | Date): string => {
+export const formatarDataHora = (data: string | Date | undefined): string => {
   if (!data) return "";
 
   const date = new Date(data);

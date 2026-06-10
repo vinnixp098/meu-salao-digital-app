@@ -7,7 +7,8 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
-  ScrollView,
+  ScrollView, Platform,
+  RefreshControl
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useDispatch, useSelector } from 'react-redux';
@@ -29,9 +30,16 @@ import { formatarReais } from '@/utils/formateReal';
 import { formatarDataHora } from '@/utils/formateDate';
 import { changeStatusService } from '@/core/services/atendimento/changeStatusService';
 import { returnStatus } from '@/utils/returnStatus';
-import { setNotificator } from '@/redux/reducers/appReducer';
 import { listUsersService } from '@/core/services/user/listUsersService';
 import { buscarServicosService } from '@/core/services/atendimento/buscarServicosService';
+import DateTimePicker, {
+  DateTimePickerEvent,
+} from "@react-native-community/datetimepicker";
+import { criarAtendimentoService } from '@/core/services/atendimento/criarAtendimentoService';
+import { associarServicoService } from '@/core/services/atendimento/associarServicoService';
+import { IResponse } from '@/core/services/user/checkEmailService';
+import { removeServicoService } from '@/core/services/atendimento/removeServicoServico';
+import { setNotificator } from '@/redux/reducers/appReducer';
 
 const FILTERS: (AtendimentoStatus | 'Todos')[] = ['Todos', 'EM_ANDAMENTO', 'AGENDADO'];
 const STATUS_OPTIONS: AtendimentoStatus[] = ['EM_ANDAMENTO', 'AGENDADO', 'FINALIZADO', 'CANCELADO'];
@@ -43,7 +51,7 @@ const FORM_INITIAL: IAtendimento = {
   dataAgendamento: '',
   dataCriacao: '',
   status: 'AGENDADO',
-  id: '',
+  id: 0,
   valorTotal: 0
 };
 interface IProfissional {
@@ -74,19 +82,32 @@ export function AtendimentoScreen() {
   const [profissionais, setProfissionais] = useState<IProfissional[]>();
   const [profissional, setProfissional] = useState<IProfissional>();
   const [loading, setLoading] = useState<boolean>(false)
+  const [novosServicos, setNovosServicos] = useState<IServicoItem[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    handleBuscarAtendimentos();
+    handleBuscarServicos();
+    handleBuscarProfissionais();
+  }, []);
+
+  useEffect(() => {
+    handleBuscarAtendimentos();
+  }, [selected?.status]);
 
   useEffect(() => {
     handleBuscarAtendimentos();
   }, [filter]);
 
   useEffect(() => {
+    handleBuscarAtendimentos();
     handleBuscarServicos();
     handleBuscarProfissionais();
-  }, []);
+  }, [refreshing]);
 
   const handleBuscarAtendimentos = async () => {
     setLoading(true)
-    const response = await buscaUltimosAtendimentosService(user?.empresaId, filter == "Todos" ? null : filter);
+    const response = await buscaUltimosAtendimentosService(user?.empresaId, filter == "Todos" ? null : filter, null, null);
     if (response.data) {
       setAtendimentos(response.data.filter((a: IAtendimento) => a.status != "FINALIZADO" && a.status != "CANCELADO"))
     }
@@ -97,7 +118,9 @@ export function AtendimentoScreen() {
     const response = await buscarServicosService(user?.empresaId);
     console.log("SERVIÇOS:", response.data);
     if (response.data) {
-      setServicos(response.data)
+      setServicos(response.data.filter((item: IServico) => {
+        return item.ativo
+      }))
     }
   }
 
@@ -127,7 +150,7 @@ export function AtendimentoScreen() {
     if (status === 'CANCELADO') {
       Alert.alert('Cancelar atendimento', 'Deseja cancelar este atendimento?', [
         { text: 'Não', style: 'cancel' },
-        { text: 'Cancelar', style: 'destructive', onPress: () => confirmStatusChange('CANCELADO') },
+        { text: 'Sim, cancelar', style: 'destructive', onPress: () => confirmStatusChange('CANCELADO') },
       ]);
       return;
     }
@@ -137,35 +160,118 @@ export function AtendimentoScreen() {
   async function confirmStatusChange(status: AtendimentoStatus) {
     console.log("status: ", status);
     if (!selected) return;
-    const response = changeStatusService(selected.id, status);
-    // console.log("response: ", response)
-    if (!response) {
-
-    }
-    setSelected((prev) => (prev ? { ...prev, status } : null));
+    const response = changeStatusService(selected?.id, status);
+    console.log("response: ", response)
+    // handleBuscarAtendimentos();
+    setSelected((prev) => (prev?.id ? { ...prev, status } : null));
   }
 
-  async function handleAddServico(item: IServicoItem) {
+
+  const handleRemoveServico = (servico: IServicoItem) => {
+    Alert.alert('Remover serviço', 'Deseja remover este serviço do atendimento?', [
+      { text: 'Não', style: 'cancel' },
+      { text: 'Sim, remover', style: 'destructive', onPress: () => confirmRemove(servico) },
+    ]);
+  }
+
+  async function confirmRemove(servico: IServicoItem) {
     if (!selected) return;
-    // const result = await dispatch(addServicoToAtendimento({ id: selected.id, item }));
-    // if (addServicoToAtendimento.fulfilled.match(result)) {
-    //   setSelected(result.payload);
-    // }
+
+    const response = await removeServicoService(servico.id);
+
+    if (response.status === "error") {
+      dispatch(
+        setNotificator({
+          message: response.message,
+          status: response.status,
+          visible: true,
+        })
+      );
+      return;
+    }
+
+    setSelected((prev) => {
+      if (!prev) return null;
+
+      const servicosAtualizados = prev.servicos.filter(
+        (s) => s.id !== servico.id
+      );
+
+      return {
+        ...prev,
+        servicos: servicosAtualizados,
+        valorTotal: servicosAtualizados.reduce(
+          (acc, s) => acc + Number(s.valorTotal || 0),
+          0
+        ),
+      };
+    });
+
+    dispatch(
+      setNotificator({
+        message: response.message,
+        status: "success",
+        visible: true,
+      })
+    );
   }
 
-  // async function handleRemoveServico(nomeServico: string) {
-  //   if (!selected) return;
-  //   const result = await dispatch(removeServicoFromAtendimento({ id: selected.id, nomeServico }));
-  //   if (removeServicoFromAtendimento.fulfilled.match(result)) {
-  //     setSelected(result.payload);
-  //   }
-  // }
+  async function handleAddServicos(itens: IServicoItem[]) {
+    const response = await associarServicosAtendimento(
+      selected?.id,
+      itens
+    );
+
+    if (response.status === "error") {
+      Alert.alert(
+        "Erro",
+        response.message
+      );
+      return;
+    }
+
+    const valorNovosServicos = itens.reduce(
+      (acc, item) => acc + (item.valorTotal || 0),
+      0
+    );
+
+    setSelected((prev) => {
+      if (!prev) return prev;
+
+      return {
+        ...prev,
+        servicos: [
+          ...prev.servicos,
+          ...itens,
+        ],
+        valorTotal: (prev.valorTotal || 0) + valorNovosServicos,
+      };
+    });
+
+    setNovosServicos([]);
+
+    Alert.alert(
+      "Sucesso",
+      response.message
+    );
+
+    console.log("response:", response);
+  }
 
   function openCreate() {
     setForm(FORM_INITIAL);
     setStep(0);
     setShowCreate(true);
   }
+
+  const onRefresh = async () => {
+    try {
+      setRefreshing(true);
+      setTimeout(setRefreshing, 2000)
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const isAgendado = form.status === 'AGENDADO';
   const steps = isAgendado ? STEPS_AGENDADO : STEPS_BASE;
@@ -185,27 +291,93 @@ export function AtendimentoScreen() {
       return;
     }
     if (isAgendado && step === 2) {
-      if (!form.dataAgendamento.trim() || !form.dataAgendamento.trim()) { Alert.alert('Atenção', 'Informe data e horário.'); return; }
+      console.log("form.dataAgendamento: ", form.dataAgendamento)
+      if (!form.dataAgendamento.trim()) { Alert.alert('Atenção', 'Informe data e horário.'); return; }
     }
     setStep((s) => s + 1);
   }
 
-  // async function handleSave() {
-  //   setSaving(true);
-  //   const novo: NovoAtendimento = {
-  //     cliente: form.cliente.trim(),
-  //     itens: form.itens,
-  //     // Para status inicial “Em andamento”, ainda precisamos preencher data/hora
-  //     data: form.data.trim(),
-  //     horario: form.horario.trim(),
-  //     status: form.status,
-  //   };
-  //   await dispatch(addAtendimento(novo));
-  //   setSaving(false);
-  //   setShowCreate(false);
-  // }
+  async function handleSave() {
+    setSaving(true);
+    const total = form.servicos.reduce(
+      (acc, item) => acc + item.valorTotal,
+      0
+    );
+    const novo: IAtendimento = {
+      cliente: form.cliente.trim(),
+      servicos: form.servicos,
+      valorTotal: total,
+      dataAgendamento: form.dataAgendamento,
+      status: form.dataAgendamento ? 'AGENDADO' : 'EM_ANDAMENTO',
+    };
+    const response = salvarAtendimento(novo);
+    setSaving(false);
+    setShowCreate(false);
+  }
+  async function salvarAtendimento(novo: IAtendimento) {
+    try {
+      setSaving(true);
 
-  // if (loading && list.length === 0) return <Loading message="Carregando atendimentos..." />;
+      const empresaId = user?.empresaId;
+
+      const atendimentoResponse = await criarAtendimentoService(novo, empresaId);
+
+      console.log("id gerado:", atendimentoResponse.data);
+
+      if (atendimentoResponse.status === "error") {
+        Alert.alert("Erro", "Falha ao criar atendimento.");
+        return;
+      }
+
+      await associarServicosAtendimento(
+        atendimentoResponse.data,
+        novo.servicos
+      );
+
+      setShowCreate(false);
+      handleBuscarAtendimentos();
+    } catch (error) {
+      Alert.alert("Erro", "Falha ao salvar atendimento.");
+      console.error(error);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const associarServicosAtendimento = async (
+    atendimentoId: any,
+    servicos: IServicoItem[]
+  ): Promise<IResponse> => {
+    try {
+      const resultado = await Promise.all(
+        servicos.map((servico) =>
+          associarServicoService({
+            atendimentoId,
+            servicoId: servico.servicoId,
+            usuarioId: servico.usuarioId,
+            usuarioNome: servico.usuarioNome,
+            valorTotal: servico.valorTotal,
+            empresaId: user?.empresaId,
+            servicoDescricao: servico.servicoDescricao,
+          })
+        )
+      );
+
+      return {
+        status: "success",
+        message: "Serviços associados com sucesso.",
+        data: resultado,
+      };
+    } catch (error: any) {
+      return {
+        status: "error",
+        message:
+          error?.message ??
+          "Ocorreu um erro ao associar os serviços.",
+        data: error,
+      };
+    }
+  };
 
   function StepIndicator({ current, steps }: { current: number; steps: string[] }) {
     return (
@@ -224,20 +396,6 @@ export function AtendimentoScreen() {
       </View>
     );
   }
-
-  function StepCliente({ form, setForm }: { form: IAtendimento; setForm: React.Dispatch<React.SetStateAction<IAtendimento>> }) {
-    return (
-      <View style={form_s.container}>
-        <View style={form_s.iconHeader}>
-          <User size={28} color={Colors.gradientEnd} />
-          <Text style={form_s.stepTitle}>Dados do Cliente</Text>
-        </View>
-        <Field label="Nome do cliente" placeholder="Nome do cliente" value={form.cliente} onChangeText={(v) => setForm((f) => ({ ...f, cliente: v }))} />
-      </View>
-    );
-  }
-
-
 
   function StepServico({
     form,
@@ -261,7 +419,7 @@ export function AtendimentoScreen() {
             servicoId: servico.id,
             usuarioId: profissional?.id,
             servicoDescricao: servico.descricao,
-            valorTotal: servico.valor,
+            valorTotal: servico.promocao_ativo ? servico.valor_promocao : servico.valor,
             usuarioNome: profissional?.nome,
           } as IServicoItem,
         ],
@@ -273,16 +431,18 @@ export function AtendimentoScreen() {
     }
 
     function setProfissional(
-      nomeServico: string,
-      profissional: string
+      servicoId: any,
+      profissionalId: number,
+      profissionalNome: string
     ) {
       setForm((f) => ({
         ...f,
         servicos: f.servicos.map((i) =>
-          i.servicoDescricao === nomeServico
+          i.servicoId === servicoId
             ? {
               ...i,
-              usuarioNome: profissional,
+              usuarioId: profissionalId,
+              usuarioNome: profissionalNome,
             }
             : i
         ),
@@ -331,7 +491,7 @@ export function AtendimentoScreen() {
                     active && form_s.chipTextActive,
                   ]}
                 >
-                  {s.descricao} · R$ {s.valor}
+                  {s.descricao} · {formatarReais(s.promocao_ativo ? s.valor_promocao : s.valor)}
                 </Text>
               </TouchableOpacity>
             );
@@ -346,7 +506,7 @@ export function AtendimentoScreen() {
 
             {form.servicos.map((item) => (
               <View
-                key={item.id}
+                key={item.servicoId}
                 style={{ marginBottom: Spacing.sm }}
               >
                 <Text
@@ -369,7 +529,8 @@ export function AtendimentoScreen() {
                       ]}
                       onPress={() =>
                         setProfissional(
-                          item.servicoDescricao,
+                          item.servicoId,
+                          p.id,
                           p.nome
                         )
                       }
@@ -393,7 +554,7 @@ export function AtendimentoScreen() {
 
         {total > 0 && (
           <Text style={form_s.totalText}>
-            Total: R$ {total.toFixed(2)}
+            Total: {formatarReais(total)}
           </Text>
         )}
 
@@ -421,7 +582,7 @@ export function AtendimentoScreen() {
                   form_s.chipTextActive,
                 ]}
               >
-                {s}
+                {returnStatus(s)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -432,73 +593,333 @@ export function AtendimentoScreen() {
 
   function AddServicoPanel({
     itensExistentes,
-    onAdd,
     onCancel,
   }: {
     itensExistentes: IServicoItem[];
-    onAdd: (item: IServico) => void;
     onCancel: () => void;
   }) {
     const [servico, setServico] = useState<IServico | null>(null);
-    const [profissionais, setProfissionais] = useState<IProfissional[]>()
+    const [profissional, setProfissional] = useState<any | null>(null);
 
+    const disponiveis = servicosData?.filter(
+      (s) =>
+        !itensExistentes.some((i) => i.servicoId === s.id) &&
+        !novosServicos.some((i) => i.servicoId === s.id)
+    );
 
-    const { user } = useSelector((state: RootState) => state.auth);
+    const handleAssociarProfissional = (p: any) => {
+      if (!servico) return;
 
+      const novoServico: IServicoItem = {
+        servicoId: servico.id,
+        servicoDescricao: servico.descricao,
+        valorTotal: servico.promocao_ativo ? servico.valor_promocao : servico.valor,
+        usuarioId: p.id,
+        usuarioNome: p.nome,
+        empresaId: servico.empresaId,
+      };
 
+      setNovosServicos((prev) => {
+        const jaExiste = prev.some(
+          (item) =>
+            item.servicoId === novoServico.servicoId &&
+            item.usuarioId === novoServico.usuarioId
+        );
 
-    const disponiveis = servicosData?.filter((s) => !itensExistentes.some((i) => i.servicoDescricao === s.descricao));
+        if (jaExiste) return prev;
+
+        return [...prev, novoServico];
+      });
+
+      setServico(null);
+      setProfissional(null);
+    };
+
+    const handleSalvarEdicao = () => {
+      Alert.alert(
+        "Salvar edição",
+        `Deseja salvar ${novosServicos.length} nova(s) associação(ões)?`,
+        [
+          {
+            text: "Cancelar",
+            style: "cancel",
+          },
+          {
+            text: "Salvar",
+            onPress: () => {
+              handleAddServicos(novosServicos);
+              setAddingServico(false);
+            },
+          },
+        ]
+      );
+    };
 
     return (
       <View style={{ marginBottom: Spacing.sm }}>
         <Text style={form_s.label}>Serviço</Text>
+
         <View style={form_s.chipGroup}>
           {disponiveis?.map((s) => (
-            <TouchableOpacity key={s.id} style={[form_s.chip, servico?.descricao === s.descricao && form_s.chipActive]} onPress={() => setServico(s)}>
-              <Text style={[form_s.chipText, servico?.descricao === s.descricao && form_s.chipTextActive]}>{s.descricao} · R$ {s.valor}</Text>
+            <TouchableOpacity
+              key={s.id}
+              style={[
+                form_s.chip,
+                servico?.id === s.id && form_s.chipActive,
+              ]}
+              onPress={() => {
+                setServico(s);
+                setProfissional(null);
+              }}
+            >
+              <Text
+                style={[
+                  form_s.chipText,
+                  servico?.id === s.id && form_s.chipTextActive,
+                ]}
+              >
+                {s.descricao} · {formatarReais(s.promocao_ativo ? s.valor_promocao : s.valor)}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
+
         {servico && (
           <>
+            <View
+              style={{
+                backgroundColor: Colors.white,
+                borderRadius: 12,
+                padding: 12,
+                marginTop: 12,
+                marginBottom: 12,
+              }}
+            >
+              <Text
+                style={{
+                  fontWeight: "600",
+                  marginBottom: 4,
+                }}
+              >
+                Serviço selecionado
+              </Text>
+
+              <Text>
+                {servico.descricao} · {formatarReais(servico.promocao_ativo ? servico.valor_promocao : servico.valor)}
+              </Text>
+            </View>
+
             <Text style={form_s.label}>Profissional</Text>
+
             <View style={form_s.chipGroup}>
               {profissionais?.map((p) => (
-                <TouchableOpacity key={p.id} style={[form_s.chip, profissional?.id === p.id && form_s.chipActive]} onPress={() => setProfissional(p)}>
-                  <Text style={[form_s.chipText, profissional === p && form_s.chipTextActive]}>{p.nome}</Text>
+                <TouchableOpacity
+                  key={p.id}
+                  style={form_s.chip}
+                  onPress={() => {
+                    setProfissional(p);
+                    handleAssociarProfissional(p);
+                  }}
+                >
+                  <Text style={form_s.chipText}>
+                    {p.nome}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>
-            <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
-              <TouchableOpacity style={styles.addServicoBtn} onPress={onCancel}>
-                <Text style={styles.addServicoBtnText}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.addServicoBtn, !profissional && { opacity: 0.4 }]}
-                onPress={() => profissional && onAdd(servico)}
-                disabled={!profissional}
-              >
-                <Plus size={14} color={Colors.gradientEnd} />
-                <Text style={styles.addServicoBtnText}>Confirmar</Text>
-              </TouchableOpacity>
+          </>
+        )}
+
+        {novosServicos.length > 0 && (
+          <>
+            <Text
+              style={[
+                form_s.label,
+                {
+                  marginTop: Spacing.md,
+                  marginBottom: 8,
+                },
+              ]}
+            >
+              Associações adicionadas ({novosServicos.length})
+            </Text>
+
+            <View style={{ gap: 8 }}>
+              {novosServicos.map((item, index) => (
+                <View
+                  key={`${item.servicoId}-${item.usuarioId}-${index}`}
+                  style={{
+                    backgroundColor: Colors.white,
+                    borderRadius: 12,
+                    padding: 12,
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontWeight: "600" }}>
+                      {item.servicoDescricao}
+                    </Text>
+
+                    <Text>
+                      Profissional: {item.usuarioNome}
+                    </Text>
+
+                    <Text>
+                      {formatarReais(item.valorTotal)}
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={() =>
+                      setNovosServicos((prev) =>
+                        prev.filter((_, i) => i !== index)
+                      )
+                    }
+                  >
+                    <Trash2
+                      size={18}
+                      color="#ff4d4f"
+                    />
+                  </TouchableOpacity>
+                </View>
+              ))}
             </View>
           </>
         )}
+
+        <View
+          style={{
+            flexDirection: "row",
+            gap: Spacing.sm,
+            marginTop: Spacing.md,
+          }}
+        >
+          <TouchableOpacity
+            style={[
+              styles.addServicoBtn,
+              // { flex: 1 },
+            ]}
+            onPress={onCancel}
+          >
+            <Text style={styles.addServicoBtnText}>
+              Cancelar
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.addServicoBtn,
+              {
+                // flex: 1,
+                backgroundColor: Colors.gradientEnd,
+                opacity: novosServicos.length === 0 ? 0.5 : 1,
+              },
+            ]}
+            disabled={novosServicos.length === 0}
+            onPress={handleSalvarEdicao}
+          >
+            <Text
+              style={[
+                styles.addServicoBtnText,
+                { color: "#FFF" },
+              ]}
+            >
+              Salvar edição
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
 
-  function StepDataHora({ form, setForm }: { form: IAtendimento; setForm: React.Dispatch<React.SetStateAction<IAtendimento>> }) {
-    function maskDate(raw: string) {
-      const d = raw.replace(/\D/g, '').slice(0, 8);
-      if (d.length > 4) return d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4);
-      if (d.length > 2) return d.slice(0, 2) + '/' + d.slice(2);
-      return d;
+  function StepDataHora({
+    form,
+    setForm,
+  }: {
+    form: IAtendimento;
+    setForm: React.Dispatch<React.SetStateAction<IAtendimento>>;
+  }) {
+    const [showDatePicker, setShowDatePicker] = useState(false);
+    const [showTimePicker, setShowTimePicker] = useState(false);
+
+    const dataSelecionada = form.dataAgendamento
+      ? new Date(form.dataAgendamento)
+      : new Date();
+
+    const formatarData = (data: Date) => {
+      return data.toLocaleDateString("pt-BR");
+    };
+
+    const formatarHora = (data: Date) => {
+      return data.toLocaleTimeString("pt-BR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    };
+
+    function toLocalDateTime(date: Date): string {
+      const pad = (n: number) => String(n).padStart(2, "0");
+
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+        date.getDate()
+      )}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(
+        date.getSeconds()
+      )}`;
     }
-    function maskTime(raw: string) {
-      const d = raw.replace(/\D/g, '').slice(0, 4);
-      return d.length > 2 ? d.slice(0, 2) + ':' + d.slice(2) : d;
-    }
+
+    const onChangeDate = (
+      event: DateTimePickerEvent,
+      selectedDate?: Date
+    ) => {
+      setShowDatePicker(false);
+
+      if (!selectedDate) return;
+
+      const atual = form.dataAgendamento
+        ? new Date(form.dataAgendamento)
+        : new Date();
+
+      atual.setFullYear(
+        selectedDate.getFullYear(),
+        selectedDate.getMonth(),
+        selectedDate.getDate()
+      );
+
+      setForm((f) => ({
+        ...f,
+        dataAgendamento: toLocalDateTime(atual),
+      }));
+    };
+
+    const onChangeTime = (
+      event: DateTimePickerEvent,
+      selectedDate?: Date
+    ) => {
+      setShowTimePicker(false);
+
+      if (!selectedDate) return;
+
+      const atual = form.dataAgendamento
+        ? new Date(form.dataAgendamento)
+        : new Date();
+
+      atual.setHours(selectedDate.getHours());
+      atual.setMinutes(selectedDate.getMinutes());
+
+      console.log("ANTES", form.dataAgendamento);
+
+      setForm((f) => {
+        const novo = {
+          ...f,
+          dataAgendamento: toLocalDateTime(atual),
+        };
+
+
+        return novo;
+      });
+    };
 
     return (
       <View style={form_s.container}>
@@ -506,20 +927,57 @@ export function AtendimentoScreen() {
           <Calendar size={28} color={Colors.gradientEnd} />
           <Text style={form_s.stepTitle}>Data & Horário</Text>
         </View>
-        <View style={form_s.fieldWrap}>
-          <Text style={form_s.label}>Data</Text>
-          <View style={form_s.inputRow}>
-            <Calendar size={16} color={Colors.gradientEnd} style={form_s.inputIcon} />
-            <TextInput style={form_s.inputWithIcon} placeholder="DD/MM/AAAA" placeholderTextColor="rgba(74,64,53,0.35)" value={form.dataAgendamento} onChangeText={(v) => setForm((f) => ({ ...f, data: maskDate(v) }))} keyboardType="numeric" maxLength={10} />
-          </View>
-        </View>
-        {/* <View style={form_s.fieldWrap}>
-        <Text style={form_s.label}>Horário</Text>
-        <View style={form_s.inputRow}>
-          <Clock size={16} color={Colors.gradientEnd} style={form_s.inputIcon} />
-          <TextInput style={form_s.inputWithIcon} placeholder="HH:MM" placeholderTextColor="rgba(74,64,53,0.35)" value={form.horario} onChangeText={(v) => setForm((f) => ({ ...f, horario: maskTime(v) }))} keyboardType="numeric" maxLength={5} />
-        </View>
-      </View> */}
+
+        <Text style={form_s.label}>Data</Text>
+
+        <TouchableOpacity
+          style={form_s.inputRow}
+          onPress={() => setShowDatePicker(true)}
+        >
+          <Calendar
+            size={16}
+            color={Colors.gradientEnd}
+            style={form_s.inputIcon}
+          />
+          <Text style={form_s.inputWithIcon}>
+            {formatarData(dataSelecionada)}
+          </Text>
+        </TouchableOpacity>
+
+        <Text style={[form_s.label, { marginTop: 16 }]}>Horário</Text>
+
+        <TouchableOpacity
+          style={form_s.inputRow}
+          onPress={() => setShowTimePicker(true)}
+        >
+          <Clock
+            size={16}
+            color={Colors.gradientEnd}
+            style={form_s.inputIcon}
+          />
+          <Text style={form_s.inputWithIcon}>
+            {formatarHora(dataSelecionada)}
+          </Text>
+        </TouchableOpacity>
+
+        {showDatePicker && (
+          <DateTimePicker
+            value={dataSelecionada}
+            mode="date"
+            display={Platform.OS === "ios" ? "spinner" : "default"}
+            onChange={onChangeDate}
+          />
+        )}
+
+        {showTimePicker && (
+          <DateTimePicker
+            value={dataSelecionada}
+            mode="time"
+            is24Hour
+            display={Platform.OS === "ios" ? "spinner" : "default"}
+            onChange={onChangeTime}
+          />
+        )}
       </View>
     );
   }
@@ -529,29 +987,28 @@ export function AtendimentoScreen() {
       <View style={form_s.container}>
         <View style={form_s.iconHeader}>
           <Check size={28} color={Colors.accent1} />
-          <Text style={form_s.stepTitle}>Confirmar Agendamento</Text>
+          <Text style={form_s.stepTitle}>Confirmar Atendimento</Text>
         </View>
-        <LinearGradient colors={[Colors.gradientStart, Colors.gradientEnd]} style={conf.banner} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+        <LinearGradient colors={[Colors.dark1, Colors.dark1]} style={conf.banner} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
           <Text style={conf.bannerName}>{form.cliente}</Text>
           <StatusBadge status={form.status} />
         </LinearGradient>
-        {/* <View style={conf.rows}>
-        {form.itens.map((item) => (
-          <ConfRow
-            key={item.servico.nome}
-            icon={<Scissors size={15} color={Colors.gradientEnd} />}
-            label={item.servico.nome}
-            value={`${item.profissional} · R$ ${item.servico.valor.toFixed(2)}`}
-          />
-        ))}
-        {form.status === 'AGENDADO' && (
-          <>
-            <ConfRow icon={<Calendar size={15} color={Colors.accent1} />} label="Data" value={form.data} />
-            <ConfRow icon={<Clock size={15} color={Colors.dark1} />} label="Horário" value={form.horario} />
-          </>
-        )}
-        <ConfRow icon={<DollarSign size={15} color={Colors.statusAndamento} />} label="Valor" value={`R$ ${form.itens.reduce((a, i) => a + i.servico.valor, 0).toFixed(2)}`} highlight />
-      </View> */}
+        <View style={conf.rows}>
+          {form.servicos.map((item) => (
+            <ConfRow
+              key={item.servicoDescricao}
+              icon={<Scissors size={15} color={Colors.gradientEnd} />}
+              label={item.servicoDescricao}
+              value={`${item.usuarioNome} · ${formatarReais(item.valorTotal)}`}
+            />
+          ))}
+          {form.status === 'AGENDADO' && (
+            <>
+              <ConfRow icon={<Calendar size={15} color={Colors.accent1} />} label="Data de agendamento" value={formatarDataHora(form.dataAgendamento)} />
+            </>
+          )}
+          <ConfRow icon={<DollarSign size={15} color={Colors.statusAndamento} />} label="Valor total" value={`${formatarReais(form.servicos.reduce((a, i) => a + i.valorTotal, 0))}`} highlight />
+        </View>
       </View>
     );
   }
@@ -568,16 +1025,6 @@ export function AtendimentoScreen() {
     );
   }
 
-  function Field({ label, placeholder, value, onChangeText, keyboardType }: {
-    label: string; placeholder: string; value: string; onChangeText: (v: string) => void; keyboardType?: any;
-  }) {
-    return (
-      <View style={form_s.fieldWrap}>
-        <Text style={form_s.label}>{label}</Text>
-        <TextInput style={form_s.input} placeholder={placeholder} placeholderTextColor="rgba(74,64,53,0.35)" value={value} onChangeText={onChangeText} keyboardType={keyboardType} />
-      </View>
-    );
-  }
 
   function Row({ label, value }: { label: string; value: string }) {
     return (
@@ -623,7 +1070,15 @@ export function AtendimentoScreen() {
 
         {!loading ? (<FlatList
           data={filtered}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item.cliente}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Colors.statusAndamento}
+              colors={[Colors.statusAgendado]}
+            />
+          }
           renderItem={({ item }) => <AtendimentoCard key={item.id} atendimento={item} onPress={setSelected} />}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.list}
@@ -637,30 +1092,33 @@ export function AtendimentoScreen() {
         {selected && (
           <View style={styles.modalContent}>
             <Row label="Cliente" value={selected.cliente} />
-            <Row label="Serviços" value="" />
-            <View style={styles.servicosList}>
-              {selected.servicos.map((item) => (
-                <View key={item.id} style={styles.servicosListItem}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.servicosListNome}>{item.servicoDescricao}</Text>
-                    <Text style={[styles.servicosListNome, { fontSize: 11, color: Colors.dark2 }]}>{item.usuarioNome}</Text>
-                  </View>
-                  <Text style={styles.servicosListValor}>{formatarReais(item.valorTotal)}</Text>
-                  {selected.status === 'EM_ANDAMENTO' && selected.servicos.length > 1 && (
-                    <TouchableOpacity onPress={() =>
-                      () => {
-                        // handleRemoveServico(item.usuarioNome)
-                      }
-                    } hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                      <Trash2 size={14} color={Colors.dark2} />
-                    </TouchableOpacity>
-                  )}
+            {selected.servicos.length && (
+              <>
+                <Row label="Serviços" value="" />
+                <View style={styles.servicosList}>
+                  {selected.servicos.map((item) => (
+                    <View key={item.id} style={styles.servicosListItem}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.servicosListNome}>{item.servicoDescricao}</Text>
+                        <Text style={[styles.servicosListNome, { fontSize: 11, color: Colors.dark2 }]}>{item.usuarioNome}</Text>
+                      </View>
+                      <Text style={styles.servicosListValor}>{formatarReais(item.valorTotal)}</Text>
+                      {selected.status === 'EM_ANDAMENTO' && selected.servicos.length > 1 && (
+                        <TouchableOpacity onPress={() => {
+                          handleRemoveServico(item)
+                        }}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                          <Trash2 size={14} color={Colors.dark2} />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-            <Row label="Valor" value={formatarReais(selected.valorTotal)} />
-            <Row label="Data" value={formatarDataHora(selected.dataCriacao) || "N/A"} />
-            {selected.status === 'AGENDADO' && <Row label="Data agendada" value={formatarDataHora(selected.dataAgendamento) || "N/A"} />}
+              </>
+            )}
+            <Row label="Valor total" value={formatarReais(selected.valorTotal)} />
+            <Row label="Data de criação" value={formatarDataHora(selected?.dataCriacao) || "N/A"} />
+            {selected.status === 'AGENDADO' && <Row label="Data de agendamento" value={formatarDataHora(selected.dataAgendamento) || "N/A"} />}
             {/* <Row label="Horário" value={selected.horario} /> */}
             <View style={styles.statusRow}>
               <Text style={styles.rowLabel}>Status atual</Text>
@@ -673,10 +1131,6 @@ export function AtendimentoScreen() {
                 {addingServico ? (
                   <AddServicoPanel
                     itensExistentes={selected.servicos}
-                    onAdd={(item: any) => () => {
-                      console.log(item)
-                      { handleAddServico(item); setAddingServico(false); }
-                    }}
                     onCancel={() => setAddingServico(false)}
                   />
                 ) : (
@@ -735,7 +1189,7 @@ export function AtendimentoScreen() {
               <GradientButton label="Próximo" onPress={nextStep} style={styles.nextBtn} />
             ) : (
               <TouchableOpacity style={styles.saveBtn} onPress={() => {
-                // handleSave
+                handleSave()
               }} disabled={saving}>
                 <LinearGradient colors={[Colors.accent1, '#5A8A6A']} style={styles.saveBtnGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
                   {saving ? <ActivityIndicator color={Colors.white} /> : <><Check size={18} color={Colors.white} /><Text style={styles.saveBtnText}>Confirmar</Text></>}
@@ -752,6 +1206,31 @@ export function AtendimentoScreen() {
         {isAgendado && step === 2 && <StepDataHora form={form} setForm={setForm} />}
         {step === lastStep && <StepConfirmacao form={form} />}
       </CustomModal>
+    </View>
+  );
+}
+
+
+function StepCliente({ form, setForm }: { form: IAtendimento; setForm: React.Dispatch<React.SetStateAction<IAtendimento>> }) {
+  return (
+    <View style={form_s.container}>
+      <View style={form_s.iconHeader}>
+        <User size={28} color={Colors.gradientEnd} />
+        <Text style={form_s.stepTitle}>Dados do Cliente</Text>
+      </View>
+      <Field label="Nome do cliente" placeholder="Nome do cliente" value={form.cliente} onChangeText={(v) => setForm((f) => ({ ...f, cliente: v }))} />
+    </View>
+  );
+}
+
+
+function Field({ label, placeholder, value, onChangeText, keyboardType }: {
+  label: string; placeholder: string; value: string; onChangeText: (v: string) => void; keyboardType?: any;
+}) {
+  return (
+    <View style={form_s.fieldWrap}>
+      <Text style={form_s.label}>{label}</Text>
+      <TextInput style={form_s.input} placeholder={placeholder} placeholderTextColor="rgba(74,64,53,0.35)" value={value} onChangeText={onChangeText} keyboardType={keyboardType} />
     </View>
   );
 }

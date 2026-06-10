@@ -1,10 +1,9 @@
 import React, { useMemo, useEffect, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, Platform, RefreshControl } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch, RootState } from '../../redux/store';
-import { fetchAtendimentos } from '../../redux/reducers/atendimentoReducer';
 import { Header } from '../../components/Header/Header';
 import { StatusBadge } from '../../components/Badges/StatusBadge';
 import { SearchInput } from '../../components/Inputs/SearchInput';
@@ -13,8 +12,16 @@ import { CustomModal } from '../../components/Modal/CustomModal';
 import { Loading } from '../../components/Loading/Loading';
 import { IAtendimento, AtendimentoStatus } from '../../core/models/interfaces/IAtendimento';
 import { Colors } from '../../core/config/appConfig';
-import { BarChart2, User, Scissors, Calendar, Clock, DollarSign, FileText } from 'lucide-react-native';
+import { BarChart2, User, Scissors, Calendar, Clock, DollarSign, FileText, Users, Plus, Check, ChevronDown } from 'lucide-react-native';
 import { styles, modal } from './styles';
+import { IKPI, returnTipoTempo } from '../Dashboard';
+import { buscaIndicadoresService } from '@/core/services/dashboard/indicadoresService';
+import { buscaUltimosAtendimentosService } from '@/core/services/dashboard/atendimentosService';
+import { formatarData, formatarDataHora } from '@/utils/formateDate';
+import { formatarReais } from '@/utils/formateReal';
+import { AtendimentoCard } from '@/components/Cards/AtendimentoCard';
+import { KPIcard } from '@/components/Cards/KPIcard';
+import { returnStatus } from '@/utils/returnStatus';
 
 function fmt(d: Date): string {
   return d.toISOString().split('T')[0];
@@ -26,24 +33,86 @@ function fmtDisplay(d: Date): string {
   return `${dd}/${mm}/${d.getFullYear()}`;
 }
 
-const STATUS_FILTERS: (AtendimentoStatus | 'Todos')[] = ['Todos', 'Em andamento', 'Agendado', 'Finalizado', 'Cancelado'];
+const FILTERS: (AtendimentoStatus | 'Todos')[] = ['Todos', 'AGENDADO', 'CANCELADO', 'EM_ANDAMENTO', 'FINALIZADO'];
 
 export function RelatoriosScreen() {
   const dispatch = useDispatch<AppDispatch>();
-  const { list, loading } = useSelector((state: RootState) => state.atendimento);
+  const { loading } = useSelector((state: RootState) => state.atendimento);
 
   const today = new Date();
   const [dataInicio, setDataInicio] = useState(today);
   const [dataFim, setDataFim] = useState(today);
   const [picker, setPicker] = useState<'inicio' | 'fim' | null>(null);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<AtendimentoStatus | 'Todos'>('Todos');
+  const [filter, setFilter] = useState<AtendimentoStatus | 'Todos'>('Todos');
   const [showStatusFilter, setShowStatusFilter] = useState(false);
   const [selected, setSelected] = useState<IAtendimento | null>(null);
   const [showSearchAndStatus, setShowSearchAndStatus] = useState(true);
+  const [atendimentos, setAtendimentos] = useState<IAtendimento[]>([]);
+  const [indicadores, setIndicadores] = useState<IKPI>({
+    atendimentos: 0,
+    emAndamento: 0,
+    finalizados: 0,
+    faturamento: 0
+  });
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingState, setLoading] = useState(false);
+  const { user } = useSelector((state: RootState) => state.auth);
+  const [showFilter, setShowFilter] = useState(false);
+
+  useEffect(() => {
+    handleBuscaUltimosAtendimentos();
+  }, [refreshing]);
+
+  useEffect(() => {
+    handleBuscaUltimosAtendimentos();
+  }, [dataInicio]);
+
+  useEffect(() => {
+    handleBuscaUltimosAtendimentos();
+  }, [dataFim]);
+
+  useEffect(() => {
+    handleBuscaUltimosAtendimentos();
+  }, [filter]);
+
+  const dataInicioFormatada =
+    `${dataInicio.getFullYear()}-${String(dataInicio.getMonth() + 1).padStart(2, '0')}-${String(dataInicio.getDate()).padStart(2, '0')}`;
+
+  const dataFimFormatada =
+    `${dataFim.getFullYear()}-${String(dataFim.getMonth() + 1).padStart(2, '0')}-${String(dataFim.getDate()).padStart(2, '0')}`;
+
+  const handleBuscaUltimosAtendimentos = async () => {
+    setAtendimentos([]);
+    setLoading(true);
+    const response = await buscaUltimosAtendimentosService(user?.empresaId, filter == "Todos" ? null : filter, dataInicioFormatada, dataFimFormatada);
+
+    if (response.data) {
+      setAtendimentos(
+        [...response.data]
+          .sort(
+            (a, b) =>
+              new Date(b.dataCriacao).getTime() -
+              new Date(a.dataCriacao).getTime()
+          )
+          .slice(0, 12)
+      );
+      setLoading(false);
+    } else {
+      setAtendimentos([]);
+      setLoading(false);
+    }
+  };
 
 
-  useEffect(() => { dispatch(fetchAtendimentos()); }, []);
+  const onRefresh = async () => {
+    try {
+      setRefreshing(true);
+      setTimeout(setRefreshing, 2000)
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   function onPickerChange(event: DateTimePickerEvent, date?: Date) {
     if (Platform.OS === 'android') setPicker(null);
@@ -52,51 +121,18 @@ export function RelatoriosScreen() {
     else setDataFim(date);
   }
 
-  const filtered = useMemo(() => {
-    const q = search.toLowerCase();
-    const inicio = fmt(dataInicio);
-    const fim = fmt(dataFim);
-    return list.filter((a) => {
-      const matchText =
-        !q ||
-        a.cliente.toLowerCase().includes(q) ||
-        a.itens.some(
-          (i) =>
-            i.profissional.toLowerCase().includes(q) ||
-            i.servico.nome.toLowerCase().includes(q),
-        );
-      const matchStatus = statusFilter === 'Todos' || a.status === statusFilter;
-      return matchText && matchStatus && a.data >= inicio && a.data <= fim;
-    });
-  }, [list, search, dataInicio, dataFim, statusFilter]);
-
   const totalFaturamento =
-    statusFilter === 'Todos' || statusFilter === 'Finalizado'
-      ? filtered
-          .filter((a) => a.status === 'Finalizado')
-          .reduce((acc, a) => acc + a.itens.reduce((s, i) => s + i.servico.valor, 0), 0)
-      : 0;
+    atendimentos
+      .filter((a) => a.status === 'FINALIZADO')
+      .reduce((acc, a) => acc + a.valorTotal, 0)
+    ;
 
-
-  if (loading && list.length === 0) return <Loading message="Carregando relatórios..." />;
+  if (loading && atendimentos.length === 0) return <Loading message="Carregando relatórios..." />;
 
   return (
     <View style={styles.screen}>
       <Header />
       <View style={styles.content}>
-
-        <View style={styles.summaryCard}>
-          <BarChart2 size={20} color={Colors.gradientEnd} />
-          <View style={styles.summaryInfo}>
-            <Text style={styles.summaryLabel}>Registros</Text>
-            <Text style={styles.summaryValue}>{filtered.length}</Text>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.summaryInfo}>
-            <Text style={styles.summaryLabel}>Faturamento</Text>
-            <Text style={styles.summaryValue}>R$ {totalFaturamento.toFixed(2)}</Text>
-          </View>
-        </View>
 
         <View style={styles.dateRow}>
           <TouchableOpacity style={styles.dateField} onPress={() => setPicker('inicio')}>
@@ -126,7 +162,7 @@ export function RelatoriosScreen() {
           />
         )}
 
-        <View style={styles.filtersToggleRow}>
+        {/* <View style={styles.filtersToggleRow}>
           <TouchableOpacity
             style={styles.filterToggleBtn}
             onPress={() => {
@@ -139,63 +175,78 @@ export function RelatoriosScreen() {
           >
             <Text style={styles.filterToggleText}>{showSearchAndStatus ? 'Ocultar filtros' : 'Mostrar filtros'}</Text>
           </TouchableOpacity>
-        </View>
+        </View> */}
 
         {showSearchAndStatus && (
           <>
-            <View style={styles.searchRow}>
+            {/* <View style={styles.searchRow}>
               <SearchInput value={search} onChangeText={setSearch} placeholder="Cliente, profissional, serviço..." />
-            </View>
+            </View> */}
 
-            <View style={styles.statusSelectRow}>
-
-          <TouchableOpacity
-            style={styles.statusSelectBtn}
-            onPress={() => setShowStatusFilter((v) => !v)}
-          >
-            <Text style={styles.statusSelectValue}>{statusFilter}</Text>
-            <View style={styles.statusSelectChevron} />
-          </TouchableOpacity>
-
-          {showStatusFilter && (
-            <View style={styles.statusDropdown}>
-              {STATUS_FILTERS.map((s) => (
-                <TouchableOpacity
-                  key={s}
-                  style={[
-                    styles.statusDropdownItem,
-                    statusFilter === s && styles.statusDropdownItemActive,
-                  ]}
-                  onPress={() => {
-                    setStatusFilter(s);
-                    setShowStatusFilter(false);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.statusDropdownText,
-                      statusFilter === s && styles.statusDropdownTextActive,
-                    ]}
-                  >
-                    {s}
-                  </Text>
+            <View style={styles.topRow}>
+              <View style={styles.selectWrap}>
+                <TouchableOpacity style={styles.selectBtn} onPress={() => setShowFilter((v) => !v)}>
+                  <Text style={styles.selectValue}>{filter === 'Todos' ? 'Todos' : returnStatus(filter)}</Text>
+                  <ChevronDown size={16} color={Colors.dark2} />
                 </TouchableOpacity>
-              ))}
+                {showFilter && (
+                  <View style={styles.dropdown}>
+                    {FILTERS.map((f) => (
+                      <TouchableOpacity
+                        key={f}
+                        style={[styles.dropdownItem, filter === f && styles.dropdownItemActive]}
+                        onPress={() => { setFilter(f); setShowFilter(false); }}
+                      >
+                        <Text style={[styles.dropdownText, filter === f && styles.dropdownTextActive]}>{f === 'Todos' ? 'Todos' : returnStatus(f)}</Text>
+                        {filter === f && <Check size={14} color={Colors.white} />}
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </View>
             </View>
-          )}
-        </View>
           </>
         )}
 
+        <View style={styles.kpiRow}>
+          <KPIcard
+            title="Atendimentos"
+            value={atendimentos.length}
+            icon={<Users size={22} color={Colors.white} />}
+            gradientColors={[Colors.gradientStart, Colors.gradientEnd]}
+            style={styles.kpi}
+          />
 
-        <FlatList
-          data={filtered}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <RelatorioRow item={item} onDetalhes={() => setSelected(item)} />}
+          <KPIcard
+            title="Faturamento"
+            value={totalFaturamento}
+            icon={<DollarSign size={22} color={Colors.white} />}
+            gradientColors={[Colors.accent2, '#A8882C']}
+            style={styles.kpi}
+          />
+        </View>
+
+        {!loading ? (<FlatList
+          data={atendimentos}
+          keyExtractor={(item) => `${item.cliente}+${item.id}`}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Colors.statusAndamento}
+              colors={[Colors.statusAgendado]}
+            />
+          }
+          renderItem={({ item }) => <AtendimentoCard key={item.id} atendimento={item} onPress={() => {
+            setSelected(item)
+            console.log("selecionado: ", item)
+          }} />}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={<Text style={styles.empty}>Nenhum resultado encontrado.</Text>}
-        />
+          ListEmptyComponent={<Text style={styles.empty}>Nenhum atendimento encontrado.</Text>}
+        />) : (
+          <Loading message="Buscando atendimentos..." />
+        )}
       </View>
 
       <CustomModal visible={!!selected} title="Detalhes do Atendimento" onClose={() => setSelected(null)}>
@@ -212,10 +263,10 @@ function RelatorioRow({ item, onDetalhes }: { item: IAtendimento; onDetalhes: ()
         <Text style={styles.rowCliente}>{item.cliente}</Text>
         <StatusBadge status={item.status} />
       </View>
-      <Text style={styles.rowInfo}>{item.itens.map((i) => i.servico.nome).join(', ')} · {[...new Set(item.itens.map((i) => i.profissional))].join(', ')}</Text>
-      <Text style={styles.rowInfo}>{item.data} às {item.horario}</Text>
+      <Text style={styles.rowInfo}>{item.servicos?.map((i) => i.servicoDescricao).join(', ')} · {[...new Set(item.servicos.map((i) => i.usuarioNome))].join(', ')}</Text>
+      <Text style={styles.rowInfo}>{formatarDataHora(item.dataCriacao)}</Text>
       <View style={styles.rowFooter}>
-        <Text style={styles.rowValor}>R$ {item.itens.reduce((a, i) => a + i.servico.valor, 0).toFixed(2)}</Text>
+        <Text style={styles.rowValor}>R$ {item.servicos?.reduce((a, i) => a + i.valorTotal, 0).toFixed(2)}</Text>
         <TouchableOpacity style={styles.detailsBtn} onPress={onDetalhes}>
           <FileText size={13} color={Colors.gradientEnd} />
           <Text style={styles.detailsBtnText}>Detalhes</Text>
@@ -225,20 +276,135 @@ function RelatorioRow({ item, onDetalhes }: { item: IAtendimento; onDetalhes: ()
   );
 }
 
-function DetalhesModal({ item, onClose }: { item: IAtendimento; onClose: () => void }) {
+function DetalhesModal({
+  item,
+  onClose,
+}: {
+  item: IAtendimento;
+  onClose: () => void;
+}) {
+  const valorTotal =
+    item.servicos?.reduce(
+      (acc, servico) => acc + servico.valorTotal,
+      0
+    ) || 0;
+
   return (
     <View style={modal.container}>
-      <LinearGradient colors={[Colors.gradientStart, Colors.gradientEnd]} style={modal.banner} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
-        <Text style={modal.bannerName}>{item.cliente}</Text>
+      <LinearGradient
+        colors={[Colors.dark1, Colors.dark1]}
+        style={modal.banner}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <Text style={modal.bannerName}>
+          {item.cliente}
+        </Text>
+
         <StatusBadge status={item.status} />
       </LinearGradient>
+
       <View style={modal.body}>
-        <DetalheRow icon={<Scissors size={16} color={Colors.gradientEnd} />} label="Serviços" value={item.itens.map((i) => `${i.servico.nome} (${i.profissional})`).join(', ')} />
-        <DetalheRow icon={<Calendar size={16} color={Colors.accent1} />} label="Data" value={item.data} />
-        <DetalheRow icon={<Clock size={16} color={Colors.dark1} />} label="Horário" value={item.horario} />
-        <DetalheRow icon={<DollarSign size={16} color={Colors.statusAndamento} />} label="Valor" value={`R$ ${item.itens.reduce((a, i) => a + i.servico.valor, 0).toFixed(2)}`} highlight />
+        <DetalheRow
+          icon={
+            <Calendar
+              size={16}
+              color={Colors.accent1}
+            />
+          }
+          label="Data de criação"
+          value={formatarDataHora(item.dataCriacao)}
+        />
+
+        <View style={modal.servicosContainer}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              marginBottom: 8,
+            }}
+          >
+            <Scissors
+              size={16}
+              color={Colors.gradientEnd}
+            />
+
+            <Text
+              style={[
+                modal.rowLabel,
+                { marginLeft: 8 },
+              ]}
+            >
+              Serviços
+            </Text>
+          </View>
+
+          {item.servicos?.map((servico, index) => (
+            <View
+              key={`${servico.id}-${index}`}
+              style={modal.servicoItem}
+            >
+              <View style={modal.servicoLeft}>
+                <Scissors
+                  size={13}
+                  color={Colors.gradientEnd}
+                />
+
+                <View style={modal.servicoInfo}>
+                  <Text style={modal.servicoNome}>
+                    {servico.servicoDescricao}
+                  </Text>
+
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                    }}
+                  >
+                    <User
+                      size={10}
+                      color={Colors.dark1}
+                    />
+
+                    <Text
+                      style={
+                        modal.servicoProfissional
+                      }
+                    >
+                      {" "}
+                      {servico.usuarioNome}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              <Text style={modal.servicoValor}>
+                {formatarReais(
+                  servico.valorTotal
+                )}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        <DetalheRow
+          icon={
+            <DollarSign
+              size={16}
+              color={Colors.statusAndamento}
+            />
+          }
+          label="Valor Total"
+          value={formatarReais(valorTotal)}
+          highlight
+        />
       </View>
-      <GradientButton label="Fechar" onPress={onClose} style={modal.btn} />
+
+      <GradientButton
+        label="Fechar"
+        onPress={onClose}
+        style={modal.btn}
+      />
     </View>
   );
 }

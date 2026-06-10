@@ -48,4 +48,6 @@ export const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   kpi: { flex: 1 },
+  list: { paddingBottom: Spacing.xl },
+  empty: { textAlign: 'center', color: Colors.dark2, marginTop: Spacing.xl },
 });

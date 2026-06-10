@@ -5,6 +5,7 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  FlatList,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch, RootState } from '../../redux/store';
@@ -23,7 +24,7 @@ import { buscaIndicadoresService } from '@/core/services/dashboard/indicadoresSe
 type Periodo = 'Hoje' | 'Semana' | 'Mês';
 const PERIODOS: Periodo[] = ['Hoje', 'Semana', 'Mês'];
 
-const returnTipoTempo = (periodo: Periodo) => {
+export const returnTipoTempo = (periodo: Periodo) => {
   switch (periodo) {
     case 'Hoje':
       return 'DIA';
@@ -36,7 +37,7 @@ const returnTipoTempo = (periodo: Periodo) => {
   }
 };
 
-interface IKPI {
+export interface IKPI {
   atendimentos: number,
   emAndamento: number,
   finalizados: number,
@@ -73,10 +74,18 @@ export function DashboardScreen() {
   const handleBuscaUltimosAtendimentos = async () => {
     setAtendimentos([]);
     setLoading(true);
-    const response = await buscaUltimosAtendimentosService(user?.empresaId, null);
+    const response = await buscaUltimosAtendimentosService(user?.empresaId, null, null, null);
 
     if (response.data) {
-      setAtendimentos(response.data);
+      setAtendimentos(
+        [...response.data]
+          .sort(
+            (a, b) =>
+              new Date(b.dataCriacao).getTime() -
+              new Date(a.dataCriacao).getTime()
+          )
+          .slice(0, 6)
+      );
       setLoading(false);
     } else {
       setAtendimentos([]);
@@ -112,107 +121,104 @@ export function DashboardScreen() {
     <View style={styles.screen}>
       <Header />
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={Colors.statusAndamento}
-            colors={[Colors.statusAgendado]}
-          />
-        }
-      >
-        <View style={styles.periodoRow}>
-          {PERIODOS.map((p) => (
-            <TouchableOpacity
-              key={p}
-              style={[
-                styles.periodoChip,
-                periodo === p && styles.periodoChipActive,
-              ]}
-              onPress={() => setPeriodo(p)}
-            >
-              <Text
-                style={[
-                  styles.periodoText,
-                  periodo === p && styles.periodoTextActive,
-                ]}
-              >
-                {p}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={styles.sectionTitle}>Resumo — {periodo}</Text>
-
-        <View style={styles.kpiRow}>
-          <KPIcard
-            title="Atendimentos"
-            value={indicadores.atendimentos}
-            icon={<Users size={22} color={Colors.white} />}
-            gradientColors={[Colors.gradientStart, Colors.gradientEnd]}
-            style={styles.kpi}
-          />
-
-          <KPIcard
-            title="Em Andamento"
-            value={indicadores.emAndamento}
-            icon={<Clock size={22} color={Colors.white} />}
-            gradientColors={[Colors.accent1, '#5A8A6A']}
-            style={styles.kpi}
-          />
-        </View>
-
-        <View style={styles.kpiRow}>
-          <KPIcard
-            title="Finalizados"
-            value={indicadores.finalizados}
-            icon={<CheckCircle size={22} color={Colors.white} />}
-            gradientColors={[Colors.dark1, Colors.dark2]}
-            style={styles.kpi}
-          />
-
-          <KPIcard
-            title="Faturamento"
-            value={indicadores.faturamento}
-            icon={<DollarSign size={22} color={Colors.white} />}
-            gradientColors={[Colors.accent2, '#A8882C']}
-            style={styles.kpi}
-          />
-        </View>
-
-
-
-        {!loading ? <View>
-          {atendimentos.length ?
-            (
-              <View>
-                <Text style={styles.sectionTitle}>Últimos Atendimentos</Text>
-
-                {atendimentos.slice(-6).map((a: IAtendimento) => (
-                  <AtendimentoCard
-                    key={a.id}
-                    atendimento={a}
-                    onPress={() => {
-                      // router.push('/(app)/atendimento')
-                    }}
-                  />
+      {loading ? (
+        <Loading message="Buscando atendimentos..." />
+      ) : (
+        <FlatList
+          data={atendimentos}
+          keyExtractor={(item) => `${item.cliente}+${item.id}`}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Colors.statusAndamento}
+              colors={[Colors.statusAgendado]}
+            />
+          }
+          renderItem={({ item }) => (
+            <AtendimentoCard
+              atendimento={item}
+              onPress={() => { }}
+            />
+          )}
+          ListHeaderComponent={
+            <>
+              <View style={styles.periodoRow}>
+                {PERIODOS.map((p) => (
+                  <TouchableOpacity
+                    key={p}
+                    style={[
+                      styles.periodoChip,
+                      periodo === p && styles.periodoChipActive,
+                    ]}
+                    onPress={() => setPeriodo(p)}
+                  >
+                    <Text
+                      style={[
+                        styles.periodoText,
+                        periodo === p && styles.periodoTextActive,
+                      ]}
+                    >
+                      {p}
+                    </Text>
+                  </TouchableOpacity>
                 ))}
               </View>
-            ) : 
-            
-            (
-              <Text style={styles.sectionTitle}>Sem novos atendimentos</Text>
-            )
-          }
-        </View> : (
-          <Loading message="Buscando atendimentos..." />
-        )}
 
-      </ScrollView>
+              <Text style={styles.sectionTitle}>
+                Resumo — {periodo}
+              </Text>
+
+              <View style={styles.kpiRow}>
+                <KPIcard
+                  title="Atendimentos"
+                  value={indicadores.atendimentos}
+                  icon={<Users size={22} color={Colors.white} />}
+                  gradientColors={[Colors.gradientStart, Colors.gradientEnd]}
+                  style={styles.kpi}
+                />
+
+                <KPIcard
+                  title="Em Andamento"
+                  value={indicadores.emAndamento}
+                  icon={<Clock size={22} color={Colors.white} />}
+                  gradientColors={[Colors.accent1, '#5A8A6A']}
+                  style={styles.kpi}
+                />
+              </View>
+
+              <View style={styles.kpiRow}>
+                <KPIcard
+                  title="Finalizados"
+                  value={indicadores.finalizados}
+                  icon={<CheckCircle size={22} color={Colors.white} />}
+                  gradientColors={[Colors.dark1, Colors.dark2]}
+                  style={styles.kpi}
+                />
+
+                <KPIcard
+                  title="Faturamento"
+                  value={indicadores.faturamento}
+                  icon={<DollarSign size={22} color={Colors.white} />}
+                  gradientColors={[Colors.accent2, '#A8882C']}
+                  style={styles.kpi}
+                />
+              </View>
+
+              <Text style={styles.sectionTitle}>
+                Últimos atendimentos
+              </Text>
+            </>
+          }
+          ListEmptyComponent={
+            <Text style={styles.empty}>
+              Nenhum atendimento encontrado.
+            </Text>
+          }
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
     </View>
   );
 }

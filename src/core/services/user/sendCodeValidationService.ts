@@ -4,10 +4,9 @@ export async function sendCodeValidationService(
   email: string
 ) {
   try {
-    const { data } = await api.post(`usuario/enviar-codigo`,
+    const { data } = await api.post(`/usuario/enviar-codigo`,
       {
         email
-
       })
 
     if (!data) {

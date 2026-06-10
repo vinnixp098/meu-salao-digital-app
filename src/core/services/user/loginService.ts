@@ -30,7 +30,7 @@ export async function loginService(
       return {
         logado: false,
         email: '',
-        mensagem: 'Usuário ou senha inválidos',
+        mensagem: 'Usuário ou senha inválidos.',
         perfil: '',
         usuario: '',
         empresaId: 0,
@@ -45,7 +45,7 @@ export async function loginService(
       perfil: data.perfil,
       usuario: data.usuario,
       empresaId: data.empresaId,
-      empresaName: data.empresaName,
+      empresaName: data.empresaName
     };
   } catch (error: any) {
     console.log(
@@ -56,7 +56,7 @@ export async function loginService(
     return {
       logado: false,
       email: '',
-      mensagem: 'Erro ao fazer login',
+      mensagem: 'Usuário ou senha inválidos.',
       perfil: '',
       usuario: '',
       empresaId: 0,

@@ -8,9 +8,9 @@ import { NotificationBarProps } from '@/components/NotificationBarProps/Notifica
 const initialState: IAppState = {
     notificator: {
         message: "",
-        setAtivar: () => { },
         status: "error",
-        time: 0
+        time: 0,
+        visible: false
     }
 };
 

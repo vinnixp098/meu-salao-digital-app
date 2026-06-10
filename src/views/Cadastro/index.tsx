@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, Alert, Image, Modal, TouchableOpacity, ScrollView, Pressable, ToastAndroid } from 'react-native';
+import { View, Text, TextInput, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, Image, Modal, TouchableOpacity, ScrollView, Pressable, ToastAndroid } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useDispatch, useSelector } from 'react-redux';
@@ -10,12 +10,15 @@ import { Colors } from '../../core/config/appConfig';
 import { Scissors, ShieldCheck, X } from 'lucide-react-native';
 import { styles } from './styles';
 import { useRouter } from 'expo-router';
-import { checkEmailService } from '@/core/services/user/checkEmailService';
+import { checkPreRegisterEmailService } from '@/core/services/user/checkPreRegisterEmailService';
 import { sendCodeValidationService } from '@/core/services/user/sendCodeValidationService';
 import NotificationBar, { NotificationBarProps } from '@/components/NotificationBarProps/NotificationBarProps';
 import { checkCodeValidationservice } from '@/core/services/user/checkCodeValidationservice';
 import { savePasswordService } from '@/core/services/user/savePasswordService';
 import { Eye, EyeOff } from 'lucide-react-native';
+import { ActivityIndicator } from "react-native";
+import { setNotificator } from '@/redux/reducers/appReducer';
+import { checkEmailService } from '@/core/services/user/checkEmailService';
 
 export function CadastroScreen() {
   const dispatch = useDispatch<AppDispatch>();
@@ -28,66 +31,111 @@ export function CadastroScreen() {
   const [statusBar, setStatusBar] = useState<NotificationBarProps>({
     message: "",
     status: "success",
-    setAtivar: () => { },
+    visible: false
   });
+  const [loadingAction, setLoadingAction] = useState(false);
 
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [repeatPassword, setRepeatPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function handleCheckEmail() {
     if (!email) {
-      Alert.alert('Atenção', 'Preencha o campo de e-mail.');
+      dispatch(setNotificator({
+        message: "Preencha o campo de e-mail corretamente.",
+        status: "info",
+        time: 3000,
+        visible: true
+
+      }))
       return;
     }
-    const result = await checkEmailService(email);
+    const result = await checkPreRegisterEmailService(email);
 
-    if (result.status == "success") {
+    const response = await checkEmailService(email);
+
+    if (response.status == "success") {
+      dispatch(setNotificator({
+        message: "Email já cadastrado. Utilize outro email.",
+        status: "info",
+        time: 3000,
+        visible: true
+      }))
+      return
+    }
+
+    if (result.status == "success" && response.status == "error") {
       dispatch(setUserPreRegistro(result.data));
       setModalInformativo(true);
-    }else{
-      setStatusBar({
-        message: "Erro ao verificar e-mail",
-        status: "error",
-        setAtivar: () => { setChamaStatus(true) },
-      });
+    } else {
+      dispatch(setNotificator({
+        message: result.message || "Erro ao verificar e-mail.",
+        status: "warning",
+        time: 3000,
+        visible: true
+      }))
     }
   }
 
   async function handleSendCodeValidation(emailValidation: any) {
-    setChamaStatus(false)
-    const result = await sendCodeValidationService(emailValidation);
+    try {
+      setLoadingAction(true);
+      setChamaStatus(false);
 
-    if (result) {
-      setStatusBar({
-        message: "Código enviado com sucesso!",
-        status: "success",
-        setAtivar: () => { setChamaStatus(true) },
-      });
-      setModalInformativo(false)
-      setStep(2);
-      setChamaStatus(true)
+      const result = await sendCodeValidationService(emailValidation);
+
+      if (result) {
+        setStatusBar({
+          message: "Código enviado com sucesso!",
+          status: "success",
+          visible: true
+        });
+
+        setModalInformativo(false);
+        setStep(2);
+        setChamaStatus(true);
+      }
+    } finally {
+      setLoadingAction(false);
     }
   }
 
   async function handleCheckCodeValidation() {
-    setChamaStatus(false)
-    if (!code || !code.trim()) {
-      Alert.alert('Atenção', 'Preencha o campo de código de verificação.');
+    if (!code?.trim()) {
+      dispatch(setNotificator({
+        message: "Preencha o campo de código de verificação corretamente.",
+        status: "info",
+        time: 3000,
+        visible: true
+
+      }))
       return;
     }
-    const result = await checkCodeValidationservice(userPreRegistro?.email, code);
 
-    if (result == 200) {
-      setStatusBar({
-        message: "Código validado com sucesso!",
-        status: "success",
-        setAtivar: () => { setChamaStatus(true) },
-      });
-      setStep(3);
-      setChamaStatus(true)
+    try {
+      setLoadingAction(true);
+      setChamaStatus(false);
+
+      const result = await checkCodeValidationservice(
+        userPreRegistro?.email,
+        code
+      );
+
+      if (result === 200) {
+        setStatusBar({
+          message: "Código validado com sucesso!",
+          status: "success",
+          visible: true
+        });
+
+        setStep(3);
+        setChamaStatus(true);
+      }
+    } finally {
+      setLoadingAction(false);
     }
   }
 
@@ -95,17 +143,35 @@ export function CadastroScreen() {
     setChamaStatus(false);
 
     if (!password || !repeatPassword) {
-      Alert.alert('Atenção', 'Preencha os campos de senha.');
+      dispatch(setNotificator({
+        message: "Preencha todos os campos corretamente.",
+        status: "info",
+        time: 3000,
+        visible: true
+
+      }))
       return;
     }
 
     if (password.length < 6) {
-      Alert.alert('Atenção', 'A senha deve ter no mínimo 6 caracteres.');
+      dispatch(setNotificator({
+        message: "A senha deve ter no mínimo 6 caracteres.",
+        status: "info",
+        time: 3000,
+        visible: true
+
+      }))
       return;
     }
 
     if (password !== repeatPassword) {
-      Alert.alert('Atenção', 'As senhas não coincidem.');
+      dispatch(setNotificator({
+        message: "As senhas não coincidem.",
+        status: "info",
+        time: 3000,
+        visible: true
+
+      }))
       return;
     }
 
@@ -115,7 +181,7 @@ export function CadastroScreen() {
       setStatusBar({
         message: "Senha cadastrada com sucesso!",
         status: "success",
-        setAtivar: () => { setChamaStatus(true) },
+        visible: true
       });
 
       router.replace("/(auth)");
@@ -137,7 +203,7 @@ export function CadastroScreen() {
     setStatusBar({
       message: "",
       status: "success",
-      setAtivar: () => { },
+      visible: false
     });
   }
 
@@ -164,6 +230,58 @@ export function CadastroScreen() {
               {/* <Text style={styles.appName}>Lumien App</Text> */}
               <Text style={styles.subtitle}>Gestão profissional do seu salão</Text>
             </View>
+
+            <Modal
+              visible={loadingAction}
+              transparent
+              animationType="fade"
+            >
+              <View
+                style={{
+                  flex: 1,
+                  justifyContent: "center",
+                  alignItems: "center",
+                  backgroundColor: "rgba(0,0,0,0.55)",
+                }}
+              >
+                <View
+                  style={{
+                    backgroundColor: Colors.dark1,
+                    padding: 24,
+                    borderRadius: 16,
+                    alignItems: "center",
+                    minWidth: 180,
+                  }}
+                >
+                  <ActivityIndicator
+                    size="large"
+                    color={Colors.accent1}
+                  />
+
+                  <Text
+                    style={{
+                      color: "#FFF",
+                      marginTop: 16,
+                      fontSize: 14,
+                      fontWeight: "600",
+                    }}
+                  >
+                    Aguarde...
+                  </Text>
+
+                  <Text
+                    style={{
+                      color: "rgba(255,255,255,0.7)",
+                      marginTop: 6,
+                      fontSize: 12,
+                      textAlign: "center",
+                    }}
+                  >
+                    Processando solicitação
+                  </Text>
+                </View>
+              </View>
+            </Modal>
             <Modal
               visible={modalInformativo}
               transparent
@@ -251,8 +369,7 @@ export function CadastroScreen() {
             {chamaStatus && <NotificationBar
               status={statusBar.status}
               message={statusBar.message}
-              time={statusBar.time}
-              setAtivar={statusBar.setAtivar}
+              visible={statusBar.visible}
             />}
 
             {step === 1 && (
@@ -306,48 +423,55 @@ export function CadastroScreen() {
                 <View style={styles.inputWrap}>
                   <Text style={styles.label}>Senha</Text>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={styles.passwordContainer}>
                     <TextInput
-                      style={[styles.input, { flex: 1 }]}
+                      style={styles.passwordInput}
                       value={password}
                       onChangeText={setPassword}
                       placeholder="Digite sua senha"
                       placeholderTextColor="rgba(250,250,250,0.35)"
-                      secureTextEntry={!showPasswords}
-                      autoCapitalize="none"
+                      secureTextEntry={!showPassword}
                     />
 
-                    
+                    <TouchableWithoutFeedback
+                      onPress={() => setShowPassword(!showPassword)}
+                    >
+                      <View style={styles.eyeButton}>
+                        {showPassword ? (
+                          <EyeOff size={20} color="rgba(255,255,255,0.7)" />
+                        ) : (
+                          <Eye size={20} color="rgba(255,255,255,0.7)" />
+                        )}
+                      </View>
+                    </TouchableWithoutFeedback>
                   </View>
                 </View>
                 <View style={styles.inputWrap}>
                   <Text style={styles.label}>Repita a senha</Text>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={styles.passwordContainer}>
                     <TextInput
-                      style={[styles.input, { flex: 1 }]}
+                      style={styles.passwordInput}
                       value={repeatPassword}
                       onChangeText={setRepeatPassword}
                       placeholder="Repita sua senha"
                       placeholderTextColor="rgba(250,250,250,0.35)"
-                      secureTextEntry={!showPasswords}
-                      autoCapitalize="none"
+                      secureTextEntry={!showPassword}
                     />
+
+                    <TouchableWithoutFeedback
+                      onPress={() => setShowPassword(!showPassword)}
+                    >
+                      <View style={styles.eyeButton}>
+                        {showPassword ? (
+                          <EyeOff size={20} color="rgba(255,255,255,0.7)" />
+                        ) : (
+                          <Eye size={20} color="rgba(255,255,255,0.7)" />
+                        )}
+                      </View>
+                    </TouchableWithoutFeedback>
                   </View>
                 </View>
-                <View style={styles.inputWrap}>
-
-                  <TouchableOpacity onPress={() => setShowPasswords(!showPasswords)}>
-                     <Text style={styles.label}>{showPasswords ? "Esconder senha" : "Mostrar senha"}</Text>
-                      {showPasswords ? (
-                        <EyeOff color="#fff" size={20} />
-                      ) : (
-                        <Eye color="#fff" size={20} />
-                      )}
-                    </TouchableOpacity>
-               
-                {/* <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="••••••" placeholderTextColor="rgba(250,250,250,0.35)" secureTextEntry /> */}
-              </View>
                 <GradientButton label="Salvar" onPress={handleSavePassword} loading={loading} style={styles.btn} />
                 <Text onPress={() => {
                   setStep(1)

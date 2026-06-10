@@ -34,6 +34,12 @@
     "experiments": {
       "typedRoutes": true
     },
-    "scheme": "meusalao"
+    "scheme": "meusalao",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "521c4722-9c01-43da-9a0b-cfbfc519be33"
+      }
+    }
   }
 }
